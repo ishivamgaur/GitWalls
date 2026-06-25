@@ -9,14 +9,14 @@ import {
   WandSparkles,
 } from 'lucide-react-native';
 import { ReactNode, useEffect } from 'react';
-import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { RootStackParamList } from '../../../navigation/types';
 import { colors, radii, spacing, typography } from '../../../shared/theme/tokens';
 import { AppButton } from '../../../shared/ui/AppButton';
 import { Screen } from '../../../shared/ui/Screen';
 import { StatCard } from '../../../shared/ui/StatCard';
-import { saveUsername } from '../../../services/persistence/usernameStorage';
+import { clearSavedUsername, saveUsername } from '../../../services/persistence/usernameStorage';
 import {
   useGetUserQuery,
   useGetUserRepositoriesQuery,
@@ -96,7 +96,10 @@ export function DashboardScreen({ navigation, route }: Props) {
       
       <AppButton
         label="Switch GitHub User"
-        onPress={() => navigation.replace('ConnectGithub')}
+        onPress={() => {
+          clearSavedUsername();
+          navigation.replace('ConnectGithub');
+        }}
         variant="secondary"
         style={{ marginBottom: spacing.md }}
       />
@@ -152,21 +155,25 @@ export function DashboardScreen({ navigation, route }: Props) {
         <View style={styles.panelHeading}>
           <View>
             <Text style={styles.panelTitle}>Contribution Heatmap</Text>
-            <Text style={styles.panelCaption}>Your latest 20 weeks on GitHub</Text>
+            <Text style={styles.panelCaption}>Your latest 52 weeks on GitHub</Text>
           </View>
           {contributionsQuery.isFetching ? (
             <ActivityIndicator color={colors.accent} size="small" />
           ) : null}
         </View>
         {contributions ? (
-          <View style={styles.heatmapWrap}>
+          <ScrollView 
+            horizontal 
+            showsHorizontalScrollIndicator={true}
+            contentContainerStyle={styles.heatmapWrap}
+          >
             <HeatmapPreview
               accentColor={colors.accent}
               days={contributions.days}
-              gridColumns={20}
-              width={300}
+              gridColumns={52}
+              width={800}
             />
-          </View>
+          </ScrollView>
         ) : contributionsQuery.isError ? (
           <Text style={styles.description}>
             Contribution activity could not be loaded. Try again shortly.
