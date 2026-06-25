@@ -1,4 +1,5 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import Slider from '@react-native-community/slider';
 import { Check, Download, RefreshCcw, Smartphone } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -53,6 +54,7 @@ export function WallpaperPreviewScreen({ route }: Props) {
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
+  const [gridColumns, setGridColumns] = useState(52);
 
   if (!userQuery.data) {
     return (
@@ -80,6 +82,7 @@ export function WallpaperPreviewScreen({ route }: Props) {
         snapshot,
         contributions,
         theme: selectedTheme,
+        gridColumns,
       });
 
       if (!base64) {
@@ -115,6 +118,7 @@ export function WallpaperPreviewScreen({ route }: Props) {
         snapshot,
         contributions,
         theme: selectedTheme,
+        gridColumns,
       });
 
       if (!base64) {
@@ -148,6 +152,7 @@ export function WallpaperPreviewScreen({ route }: Props) {
         snapshot={snapshot}
         contributions={contributions ?? undefined}
         user={userQuery.data}
+        gridColumns={gridColumns}
       />
 
       <View style={styles.themeList}>
@@ -180,6 +185,24 @@ export function WallpaperPreviewScreen({ route }: Props) {
         })}
       </View>
 
+      <View style={styles.gridSelector}>
+        <View style={styles.gridSelectorHeader}>
+          <Text style={styles.kicker}>Time Density</Text>
+          <Text style={styles.gridValue}>{gridColumns} weeks</Text>
+        </View>
+        <Slider
+          style={{ width: '100%', height: 40 }}
+          minimumValue={4}
+          maximumValue={52}
+          step={1}
+          value={gridColumns}
+          onValueChange={setGridColumns}
+          minimumTrackTintColor={colors.accent}
+          maximumTrackTintColor={colors.border}
+          thumbTintColor={colors.accent}
+        />
+      </View>
+
       <View style={styles.actions}>
         <AppButton
           icon={<Download color={colors.background} size={18} />}
@@ -202,6 +225,21 @@ export function WallpaperPreviewScreen({ route }: Props) {
 const styles = StyleSheet.create({
   actions: {
     gap: spacing.md,
+  },
+  gridSelector: {
+    gap: 0,
+    marginTop: spacing.xs,
+  },
+  gridSelectorHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+  },
+  gridValue: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '800',
   },
   header: {
     gap: spacing.sm,

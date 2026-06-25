@@ -14,6 +14,7 @@ type PhoneWallpaperPreviewProps = {
   }>;
   accentColor: string;
   backgroundColor: string;
+  gridColumns: number;
 };
 
 export function PhoneWallpaperPreview({
@@ -23,6 +24,7 @@ export function PhoneWallpaperPreview({
   heatmapDays,
   accentColor,
   backgroundColor,
+  gridColumns,
 }: PhoneWallpaperPreviewProps) {
   const streakDisplay = contributions
     ? String(contributions.currentStreak)
@@ -41,7 +43,7 @@ export function PhoneWallpaperPreview({
           </Text>
           <Text style={styles.heroUnit}>days</Text>
         </View>
-        <HeatmapPreview days={heatmapDays} accentColor={accentColor} />
+        <HeatmapPreview days={heatmapDays} accentColor={accentColor} gridColumns={gridColumns} />
         <View style={styles.stats}>
           <WallpaperStat label="Repos" value={String(user.public_repos)} />
           <WallpaperStat label="Stars" value={String(snapshot.totalStars)} />

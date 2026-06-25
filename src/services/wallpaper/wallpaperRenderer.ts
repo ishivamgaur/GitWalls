@@ -1,4 +1,5 @@
-import { Skia, AlphaType, ColorType } from '@shopify/react-native-skia';
+import { Skia, AlphaType, ColorType, matchFont } from '@shopify/react-native-skia';
+import { Dimensions, Platform } from 'react-native';
 
 import { ContributionData } from '../../features/github/types';
 import { GithubProfileSnapshot, GithubUser } from '../../features/github/types';
@@ -12,11 +13,15 @@ export type WallpaperRenderPayload = {
   snapshot: GithubProfileSnapshot;
   contributions: ContributionData;
   theme: WallpaperTheme;
+  gridColumns?: number;
 };
 
-// Standard mobile wallpaper dimensions.
+// Standard mobile wallpaper width is 1080.
+// We dynamically calculate height to match the device's exact aspect ratio
+// so Android doesn't crop or zoom the wallpaper.
+const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 const WIDTH = 1080;
-const HEIGHT = 2400;
+const HEIGHT = Math.round(1080 * (screenHeight / screenWidth));
 
 /**
  * Renders a GitWall wallpaper to a base64-encoded PNG string
@@ -55,12 +60,40 @@ export function renderWallpaperToBase64(
   function textPaint(color: Float32Array, size: number, bold = false) {
     const paint = Skia.Paint();
     paint.setColor(color);
-    const font = Skia.Font(undefined, size);
+    const font = matchFont({
+      fontFamily: Platform.OS === 'ios' ? 'System' : 'sans-serif',
+      fontSize: size,
+      fontWeight: bold ? 'bold' : 'normal',
+    });
     return { paint, font };
   }
 
   const padding = 80;
-  let y = 180;
+  
+  // --- Heatmap dimensions ---
+  // Default to Yearly if not specified.
+  const cols = payload.gridColumns ?? 52;
+  const rows = 7;
+  // Use a smaller gap for 52 weeks so it fits better, larger gap for chunky grids.
+  const cellGap = cols >= 52 ? 4 : 6;
+  
+  const maxHeatmapWidth = WIDTH - padding * 2;
+  // Calculate raw cell size to span full width
+  let cellSize = (maxHeatmapWidth - (cols - 1) * cellGap) / cols;
+  
+  // Cap the cell size so Monthly (5 weeks) doesn't create absurdly giant squares
+  if (cellSize > 50) {
+    cellSize = 50;
+  }
+
+  const actualHeatmapWidth = cols * cellSize + (cols - 1) * cellGap;
+  const heatmapHeight = rows * cellSize + (rows - 1) * cellGap;
+  const heatmapX = padding + (maxHeatmapWidth - actualHeatmapWidth) / 2;
+
+  // Calculate exact vertical centering based on dynamic content height.
+  // The layout has ~872px of fixed vertical space outside the heatmap + 36px per language item.
+  const contentHeight = 872 + heatmapHeight + (snapshot.languageUsage.length * 36);
+  let y = Math.round((HEIGHT - contentHeight) / 2);
 
   // --- Username ---
   {
@@ -97,14 +130,9 @@ export function renderWallpaperToBase64(
 
   // --- Contribution heatmap ---
   {
-    const cellSize = 13;
-    const cellGap = 4;
-    const cols = 52;
-    const rows = 7;
-    const heatmapX = padding;
     const heatmapY = y;
 
-    // Take the last 364 days for the grid.
+    // Take the last N days for the grid (e.g. 18 * 7 = 126 days).
     const gridDays = contributions.days.slice(-cols * rows);
 
     for (let i = 0; i < gridDays.length; i++) {
@@ -123,12 +151,12 @@ export function renderWallpaperToBase64(
       const cy = heatmapY + row * (cellSize + cellGap);
 
       canvas.drawRRect(
-        Skia.RRectXY(Skia.XYWHRect(cx, cy, cellSize, cellSize), 3, 3),
+        Skia.RRectXY(Skia.XYWHRect(cx, cy, cellSize, cellSize), 4, 4),
         cellPaint,
       );
     }
 
-    y += rows * (cellSize + cellGap) + 60;
+    y += heatmapHeight + 60;
   }
 
   // --- Stats row ---
@@ -252,7 +280,7 @@ export function renderWallpaperToBase64(
   // --- Footer branding ---
   {
     const { paint: brandPaint, font: brandFont } = textPaint(muted, 22);
-    canvas.drawText('GitWall', WIDTH / 2 - 30, HEIGHT - 80, brandPaint, brandFont);
+    canvas.drawText('GitWall', WIDTH / 2 - 40, HEIGHT - 150, brandPaint, brandFont);
   }
 
   // --- Export ---
