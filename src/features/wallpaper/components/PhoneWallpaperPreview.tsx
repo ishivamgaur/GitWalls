@@ -9,6 +9,7 @@ import {
 } from '../../github/types';
 import { getYearProgress } from '../../github/utils/yearGrid';
 import { HeatmapPreview } from './HeatmapPreview';
+import { WallpaperCustomization } from '../screens/WallpaperPreviewScreen';
 
 type PhoneWallpaperPreviewProps = {
   user: GithubUser;
@@ -19,6 +20,7 @@ type PhoneWallpaperPreviewProps = {
   backgroundColor: string;
   gridColumns: number;
   selectedYear: number;
+  customization: WallpaperCustomization;
 };
 
 export function PhoneWallpaperPreview({
@@ -29,6 +31,7 @@ export function PhoneWallpaperPreview({
   heatmapDays,
   selectedYear,
   user,
+  customization,
 }: PhoneWallpaperPreviewProps) {
   const progress = getYearProgress(selectedYear);
   const selectedYearContributions = heatmapDays.reduce(
@@ -36,66 +39,95 @@ export function PhoneWallpaperPreview({
     0,
   );
 
+  const phonePaddingX = customization.paddingX * (250 / 1080);
+
   return (
     <View style={styles.shell}>
-      <View style={[styles.phone, { backgroundColor }]}>
+      <View style={[styles.phone, { backgroundColor, paddingHorizontal: phonePaddingX }]}>
         <View style={styles.statusBar} />
 
-        <View style={styles.identity}>
-          <Text style={[styles.eyebrow, { color: accentColor }]}>
-            GITHUB ACTIVITY
-          </Text>
-          <Text style={styles.username}>@{user.login}</Text>
+        {/* Dynamic spacer for fluid percentage positioning */}
+        <View style={{ flex: customization.gridPositionY, minHeight: 0 }} />
+
+        {/* All content in a single group that moves with position */}
+        <View style={styles.contentGroup}>
+          {customization.showUsername && (
+            <View style={styles.identity}>
+              <Text style={[styles.eyebrow, { color: accentColor, fontSize: 8 * customization.textScale }]}>
+                GITHUB ACTIVITY
+              </Text>
+              <Text style={[styles.username, { fontSize: 16 * customization.textScale }]}>@{user.login}</Text>
+            </View>
+          )}
+
+          {customization.showGrid && (
+            <HeatmapPreview
+              accentColor={accentColor}
+              days={heatmapDays}
+              gridColumns={gridColumns}
+              selectedYear={selectedYear}
+              cellBorderRadius={customization.cellBorderRadius}
+              width={250 - (customization.paddingX * (250 / 1080)) * 2}
+            />
+          )}
+
+          {customization.showProgress && (
+            <View style={styles.progress}>
+              <Text style={[styles.progressStrong, { color: accentColor, fontSize: 13 * customization.textScale }]}>
+                {progress.daysLeft === 0
+                  ? 'Year complete'
+                  : `${progress.daysLeft} days left`}
+              </Text>
+              <Text style={[styles.progressMuted, { fontSize: 12 * customization.textScale }]}>
+                {' '}
+                · Day {progress.currentDay} of {progress.totalDays}
+              </Text>
+            </View>
+          )}
+
+          {customization.showStats && (
+            <View style={styles.stats}>
+              <PreviewStat
+                label="Contributions"
+                value={contributions ? String(selectedYearContributions) : '—'}
+                scale={customization.textScale}
+              />
+              <PreviewStat
+                label="Current streak"
+                value={contributions ? `${contributions.currentStreak}d` : '—'}
+                scale={customization.textScale}
+              />
+              <PreviewStat
+                label="Longest streak"
+                value={contributions ? `${contributions.longestStreak}d` : '—'}
+                scale={customization.textScale}
+              />
+            </View>
+          )}
         </View>
 
-        <HeatmapPreview
-          accentColor={accentColor}
-          days={heatmapDays}
-          gridColumns={gridColumns}
-          selectedYear={selectedYear}
-        />
-
-        <View style={styles.progress}>
-          <Text style={[styles.progressStrong, { color: accentColor }]}>
-            {progress.daysLeft === 0
-              ? 'Year complete'
-              : `${progress.daysLeft} days left`}
-          </Text>
-          <Text style={styles.progressMuted}>
-            {' '}
-            · Day {progress.currentDay} of {progress.totalDays}
-          </Text>
-        </View>
-
-        <View style={styles.stats}>
-          <PreviewStat
-            label="Contributions"
-            value={contributions ? String(selectedYearContributions) : '—'}
-          />
-          <PreviewStat
-            label="Current streak"
-            value={contributions ? `${contributions.currentStreak}d` : '—'}
-          />
-          <PreviewStat
-            label="Longest streak"
-            value={contributions ? `${contributions.longestStreak}d` : '—'}
-          />
-        </View>
+        {/* Bottom spacer for fluid positioning */}
+        <View style={{ flex: 1 - customization.gridPositionY, minHeight: 0 }} />
       </View>
     </View>
   );
 }
 
-function PreviewStat({ label, value }: { label: string; value: string }) {
+function PreviewStat({ label, value, scale }: { label: string; value: string; scale: number }) {
   return (
     <View style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={[styles.statValue, { fontSize: 14 * scale }]}>{value}</Text>
+      <Text style={[styles.statLabel, { fontSize: 7 * scale }]}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  contentGroup: {
+    alignItems: 'center',
+    gap: spacing.lg,
+    width: '100%',
+  },
   eyebrow: {
     fontSize: 8,
     fontWeight: '900',
@@ -111,10 +143,9 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: 28,
     borderWidth: 2,
-    gap: spacing.lg,
-    justifyContent: 'center',
     overflow: 'hidden',
-    padding: spacing.xl,
+    paddingTop: 40,
+    paddingBottom: 40,
     width: 250,
   },
   progress: {
@@ -124,11 +155,11 @@ const styles = StyleSheet.create({
   },
   progressMuted: {
     color: colors.textMuted,
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '700',
   },
   progressStrong: {
-    fontSize: 9,
+    fontSize: 13,
     fontWeight: '900',
   },
   shell: {

@@ -13,6 +13,7 @@ type HeatmapPreviewProps = {
   maxHeight?: number;
   selectedYear?: number;
   width?: number;
+  cellBorderRadius?: number; // 0 = square, 0.5 = circle
 };
 
 export function HeatmapPreview({
@@ -22,14 +23,12 @@ export function HeatmapPreview({
   maxHeight = 250,
   selectedYear,
   width = 200,
+  cellBorderRadius = 0.25,
 }: HeatmapPreviewProps) {
   const columns = Math.max(4, Math.min(52, Math.round(gridColumns)));
-  const gap = columns >= 30 ? 2 : 3;
-  const totalDays = selectedYear ? buildYearGrid(days, selectedYear).length : 0;
-  const rows = selectedYear ? Math.ceil(totalDays / columns) : 7;
-  const widthCellSize = (width - gap * (columns - 1)) / columns;
-  const heightCellSize = (maxHeight - gap * (rows - 1)) / rows;
-  const cellSize = Math.max(2, Math.min(10, widthCellSize, heightCellSize));
+  const gap = columns <= 8 ? 3 : columns <= 16 ? 2.5 : columns <= 24 ? 2 : 1.5;
+  // Cell size ALWAYS fills full width — fewer columns = bigger cells
+  const cellSize = Math.max(2, (width - gap * (columns - 1)) / columns);
   const actualWidth = cellSize * columns + gap * (columns - 1);
 
   if (selectedYear) {
@@ -49,7 +48,7 @@ export function HeatmapPreview({
           const cellStyle = {
             backgroundColor,
             borderColor: day.isToday ? colors.danger : 'transparent',
-            borderRadius: Math.max(1, cellSize * 0.25),
+            borderRadius: Math.max(1, cellSize * cellBorderRadius),
             borderWidth: day.isToday ? Math.max(1, cellSize * 0.18) : 0,
             height: cellSize,
             opacity,
@@ -75,7 +74,7 @@ export function HeatmapPreview({
               : 0.04;
             const cellStyle = {
               backgroundColor: day?.level ? accentColor : '#FFFFFF',
-              borderRadius: Math.max(1, cellSize * 0.25),
+              borderRadius: Math.max(1, cellSize * cellBorderRadius),
               height: cellSize,
               opacity,
               width: cellSize,
@@ -103,7 +102,9 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
   },
   yearGrid: {
+    alignSelf: 'center',
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'center',
   },
 });

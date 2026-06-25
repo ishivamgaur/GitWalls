@@ -2,7 +2,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Slider from '@react-native-community/slider';
 import { Check, Download, Smartphone } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useAppDispatch, useAppSelector } from '../../../app/store';
 import { RootStackParamList } from '../../../navigation/types';
@@ -20,7 +20,13 @@ import {
 } from '../../github/utils/profileStats';
 import { PhoneWallpaperPreview } from '../components/PhoneWallpaperPreview';
 import { wallpaperThemes } from '../data/themes';
-import { setSelectedTheme } from '../state/wallpaperSlice';
+import { 
+  setSelectedTheme, 
+  updateCustomization, 
+  setGridColumns,
+  setCustomAccentColor,
+  setCustomBgColor
+} from '../state/wallpaperSlice';
 import {
   renderWallpaperToBase64,
 } from '../../../services/wallpaper/wallpaperRenderer';
@@ -29,14 +35,29 @@ import {
   saveWallpaperFile,
 } from '../../../services/wallpaper/nativeWallpaper';
 
+export type WallpaperCustomization = {
+  showUsername: boolean;
+  showStats: boolean;
+  showProgress: boolean;
+  showGrid: boolean;
+  gridPositionY: number;   // 0 = top, 0.5 = center, 1 = bottom
+  cellBorderRadius: number; // 0 = square, 0.5 = fully round
+  textScale: number;        // 0.5 = tiny, 1 = normal, 2 = huge
+  paddingX: number;         // Horizontal padding
+};
+
 type Props = NativeStackScreenProps<RootStackParamList, 'WallpaperPreview'>;
 
 export function WallpaperPreviewScreen({ route }: Props) {
   const { username } = route.params;
   const dispatch = useAppDispatch();
-  const selectedThemeId = useAppSelector(
-    state => state.wallpaper.selectedThemeId,
-  );
+  const { 
+    selectedThemeId,
+    customization,
+    gridColumns,
+    customAccentColor,
+    customBgColor
+  } = useAppSelector(state => state.wallpaper);
   const selectedTheme =
     wallpaperThemes.find(theme => theme.id === selectedThemeId) ?? wallpaperThemes[0];
   const userQuery = useGetUserQuery(username);
@@ -62,11 +83,25 @@ export function WallpaperPreviewScreen({ route }: Props) {
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
-  const [gridColumns, setGridColumns] = useState(20);
   const [selectedYear, setSelectedYear] = useState(defaultYear);
   const selectedHeatmapDays = heatmapDays.filter(day =>
     day.date.startsWith(`${selectedYear}-`),
   );
+
+  const activeAccentColor = customAccentColor ?? selectedTheme.accentColor;
+  const activeBgColor = customBgColor ?? selectedTheme.backgroundColor;
+
+  // Color palette presets
+  const accentPalette = [
+    '#1DAD97', '#10B981', '#22D3EE', '#3B82F6', '#6366F1',
+    '#8B5CF6', '#A855F7', '#EC4899', '#F43F5E', '#EF4444',
+    '#F97316', '#EAB308', '#84CC16', '#14B8A6', '#FFFFFF',
+  ];
+  const bgPalette = [
+    '#0A0A0A', '#0F172A', '#111827', '#1E1B2E', '#172024',
+    '#1A1A2E', '#0D1B2A', '#1B1F23', '#2D1B3D', '#0B1215',
+    '#162016', '#1C1917', '#27272A', '#18181B', '#020617',
+  ];
 
   if (!userQuery.data) {
     return (
@@ -93,9 +128,10 @@ export function WallpaperPreviewScreen({ route }: Props) {
         user,
         snapshot,
         contributions,
-        theme: selectedTheme,
+        theme: { ...selectedTheme, accentColor: activeAccentColor, backgroundColor: activeBgColor },
         gridColumns,
         selectedYear,
+        customization,
       });
 
       if (!base64) {
@@ -144,8 +180,10 @@ export function WallpaperPreviewScreen({ route }: Props) {
       user,
       snapshot,
       contributions,
-      theme: selectedTheme,
+      theme: { ...selectedTheme, accentColor: activeAccentColor, backgroundColor: activeBgColor },
       gridColumns,
+      selectedYear,
+      customization,
     });
 
     if (!base64) {
@@ -169,50 +207,91 @@ export function WallpaperPreviewScreen({ route }: Props) {
     <Screen>
       <View style={styles.header}>
         <Text style={styles.kicker}>Theme preview</Text>
-        <Text style={styles.title}>Choose the look for your GitWall.</Text>
+        <Text style={styles.title}>Customize your GitWall.</Text>
       </View>
 
       <PhoneWallpaperPreview
-        accentColor={selectedTheme.accentColor}
-        backgroundColor={selectedTheme.backgroundColor}
+        accentColor={activeAccentColor}
+        backgroundColor={activeBgColor}
         heatmapDays={selectedHeatmapDays}
         snapshot={snapshot}
         contributions={contributions ?? undefined}
         user={userQuery.data}
         gridColumns={gridColumns}
         selectedYear={selectedYear}
+        customization={customization}
       />
 
-      <View style={styles.themeList}>
-        {wallpaperThemes.map(theme => {
-          const isSelected = theme.id === selectedThemeId;
+      {/* --- THEME PRESETS (compact swatches) --- */}
+      <View style={styles.themeSection}>
+        <Text style={styles.kicker}>Theme Presets</Text>
+        <View style={styles.themeRow}>
+          {wallpaperThemes.map(theme => {
+            const isSelected = theme.id === selectedThemeId && !customAccentColor && !customBgColor;
 
-          return (
-            <Pressable
-              accessibilityRole="button"
-              key={theme.id}
-              onPress={() => dispatch(setSelectedTheme(theme.id))}
-              style={[styles.themeItem, isSelected ? styles.themeItemActive : null]}
-            >
-              <View
-                style={[
-                  styles.swatch,
-                  {
-                    backgroundColor: theme.backgroundColor,
-                    borderColor: theme.accentColor,
-                  },
-                ]}
-              />
-              <View style={styles.themeCopy}>
-                <Text style={styles.themeName}>{theme.name}</Text>
-                <Text style={styles.themeDescription}>{theme.description}</Text>
-              </View>
-              {isSelected ? <Check color={colors.accent} size={18} /> : null}
-            </Pressable>
-          );
-        })}
+            return (
+              <Pressable
+                accessibilityRole="button"
+                key={theme.id}
+                onPress={() => {
+                  dispatch(setSelectedTheme(theme.id));
+                  dispatch(setCustomAccentColor(null));
+                  dispatch(setCustomBgColor(null));
+                }}
+                style={[styles.swatchBtn, isSelected ? styles.swatchBtnActive : null]}
+              >
+                <View
+                  style={[
+                    styles.swatchMini,
+                    {
+                      backgroundColor: theme.backgroundColor,
+                      borderColor: isSelected ? theme.accentColor : colors.border,
+                    },
+                  ]}
+                >
+                  {isSelected ? <Check color={theme.accentColor} size={14} /> : null}
+                </View>
+                <Text style={[styles.swatchLabel, isSelected ? { color: colors.accent } : null]} numberOfLines={1}>
+                  {theme.name}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
+      {/* --- CUSTOM COLOR PICKERS --- */}
+      <View style={styles.customSection}>
+        <Text style={styles.kicker}>Heatmap / Accent Color</Text>
+        <View style={styles.colorPalette}>
+          {accentPalette.map(color => (
+            <Pressable
+              key={color}
+              onPress={() => dispatch(setCustomAccentColor(color))}
+              style={[
+                styles.colorDot,
+                { backgroundColor: color, borderColor: activeAccentColor === color ? '#fff' : 'transparent' },
+              ]}
+            />
+          ))}
+        </View>
+
+        <Text style={[styles.kicker, { marginTop: spacing.md }]}>Background Color</Text>
+        <View style={styles.colorPalette}>
+          {bgPalette.map(color => (
+            <Pressable
+              key={color}
+              onPress={() => dispatch(setCustomBgColor(color))}
+              style={[
+                styles.colorDot,
+                { backgroundColor: color, borderColor: activeBgColor === color ? '#fff' : 'transparent' },
+              ]}
+            />
+          ))}
+        </View>
+      </View>
+
+      {/* --- COLUMN DENSITY SLIDER --- */}
       <View style={styles.gridSelector}>
         <View style={styles.gridSelectorHeader}>
           <Text style={styles.kicker}>Column Density</Text>
@@ -220,16 +299,95 @@ export function WallpaperPreviewScreen({ route }: Props) {
         </View>
         <Slider
           style={styles.slider}
-          minimumValue={14}
+          minimumValue={4}
           maximumValue={32}
           step={1}
           value={gridColumns}
-          onValueChange={setGridColumns}
-          minimumTrackTintColor={colors.accent}
+          onValueChange={v => { dispatch(setGridColumns(v)); }}
+          minimumTrackTintColor={activeAccentColor}
           maximumTrackTintColor={colors.border}
-          thumbTintColor={colors.accent}
+          thumbTintColor={activeAccentColor}
         />
       </View>
+
+      {/* --- LAYOUT & SHAPE (right after column density) --- */}
+      <View style={styles.customSection}>
+        <Text style={styles.kicker}>Layout & Shape</Text>
+
+        <View style={styles.sliderRow}>
+          <Text style={styles.toggleLabel}>Vertical Position</Text>
+          <Text style={styles.sliderValue}>
+            {Math.round(customization.gridPositionY * 100)}%
+          </Text>
+        </View>
+        <Slider
+          style={styles.slider}
+          minimumValue={0}
+          maximumValue={1}
+          step={0.01}
+          value={customization.gridPositionY}
+          onValueChange={v => { dispatch(updateCustomization({ gridPositionY: v })); }}
+          minimumTrackTintColor={activeAccentColor}
+          maximumTrackTintColor={colors.border}
+          thumbTintColor={activeAccentColor}
+        />
+
+        <View style={styles.sliderRow}>
+          <Text style={styles.toggleLabel}>Cell Shape</Text>
+          <Text style={styles.sliderValue}>
+            {customization.cellBorderRadius <= 0.1 ? 'Square' : customization.cellBorderRadius >= 0.45 ? 'Circle' : 'Rounded'}
+          </Text>
+        </View>
+        <Slider
+          style={styles.slider}
+          minimumValue={0}
+          maximumValue={0.5}
+          step={0.05}
+          value={customization.cellBorderRadius}
+          onValueChange={v => { dispatch(updateCustomization({ cellBorderRadius: v })); }}
+          minimumTrackTintColor={activeAccentColor}
+          maximumTrackTintColor={colors.border}
+          thumbTintColor={activeAccentColor}
+        />
+
+        <View style={styles.sliderRow}>
+          <Text style={styles.toggleLabel}>Horizontal Padding</Text>
+          <Text style={styles.sliderValue}>
+            {customization.paddingX}px
+          </Text>
+        </View>
+        <Slider
+          style={styles.slider}
+          minimumValue={16}
+          maximumValue={160}
+          step={4}
+          value={customization.paddingX}
+          onValueChange={v => { dispatch(updateCustomization({ paddingX: v })); }}
+          minimumTrackTintColor={activeAccentColor}
+          maximumTrackTintColor={colors.border}
+          thumbTintColor={activeAccentColor}
+        />
+
+        <View style={styles.sliderRow}>
+          <Text style={styles.toggleLabel}>Text Size</Text>
+          <Text style={styles.sliderValue}>
+            {customization.textScale <= 0.7 ? 'Small' : customization.textScale >= 1.3 ? 'Large' : 'Normal'}
+          </Text>
+        </View>
+        <Slider
+          style={styles.slider}
+          minimumValue={0.5}
+          maximumValue={1.5}
+          step={0.1}
+          value={customization.textScale}
+          onValueChange={v => { dispatch(updateCustomization({ textScale: v })); }}
+          minimumTrackTintColor={activeAccentColor}
+          maximumTrackTintColor={colors.border}
+          thumbTintColor={activeAccentColor}
+        />
+      </View>
+
+      {/* --- YEAR SELECTOR --- */}
       <View style={styles.yearSelector}>
         <Text style={styles.kicker}>Year</Text>
         <View style={styles.yearOptions}>
@@ -259,6 +417,53 @@ export function WallpaperPreviewScreen({ route }: Props) {
           })}
         </View>
       </View>
+
+      {/* --- SHOW / HIDE TOGGLES --- */}
+      <View style={styles.customSection}>
+        <Text style={styles.kicker}>Show / Hide Elements</Text>
+
+        <View style={styles.toggleRow}>
+          <Text style={styles.toggleLabel}>Username (@handle)</Text>
+          <Switch
+            value={customization.showUsername}
+            onValueChange={v => { dispatch(updateCustomization({ showUsername: v })); }}
+            trackColor={{ false: colors.border, true: activeAccentColor }}
+            thumbColor="#fff"
+          />
+        </View>
+
+        <View style={styles.toggleRow}>
+          <Text style={styles.toggleLabel}>Stats (contributions, streaks)</Text>
+          <Switch
+            value={customization.showStats}
+            onValueChange={v => { dispatch(updateCustomization({ showStats: v })); }}
+            trackColor={{ false: colors.border, true: activeAccentColor }}
+            thumbColor="#fff"
+          />
+        </View>
+
+        <View style={styles.toggleRow}>
+          <Text style={styles.toggleLabel}>Progress text (days left)</Text>
+          <Switch
+            value={customization.showProgress}
+            onValueChange={v => { dispatch(updateCustomization({ showProgress: v })); }}
+            trackColor={{ false: colors.border, true: activeAccentColor }}
+            thumbColor="#fff"
+          />
+        </View>
+
+        <View style={styles.toggleRow}>
+          <Text style={styles.toggleLabel}>Contribution Grid</Text>
+          <Switch
+            value={customization.showGrid}
+            onValueChange={v => { dispatch(updateCustomization({ showGrid: v })); }}
+            trackColor={{ false: colors.border, true: activeAccentColor }}
+            thumbColor="#fff"
+          />
+        </View>
+      </View>
+
+      {/* --- ACTIONS --- */}
       <View style={styles.actions}>
         <AppButton
           icon={<Download color={colors.background} size={18} />}
@@ -282,25 +487,40 @@ const styles = StyleSheet.create({
   actions: {
     gap: spacing.md,
   },
+  customSection: {
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  colorPalette: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  colorDot: {
+    borderRadius: 14,
+    borderWidth: 2.5,
+    height: 28,
+    width: 28,
+  },
   gridSelector: {
     gap: 0,
     marginTop: spacing.xs,
   },
-  header: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xl,
-  },
   gridSelectorHeader: {
+    alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
     paddingHorizontal: 10,
   },
   gridValue: {
     color: colors.textSecondary,
     fontSize: 12,
     fontWeight: '800',
+  },
+  header: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xl,
   },
   kicker: {
     color: colors.accent,
@@ -312,41 +532,63 @@ const styles = StyleSheet.create({
     height: 40,
     width: '100%',
   },
-  swatch: {
-    borderRadius: 8,
-    borderWidth: 2,
-    height: 42,
-    width: 42,
+  sliderRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
   },
-  themeCopy: {
-    flex: 1,
-    gap: 3,
-  },
-  themeDescription: {
+  sliderValue: {
     color: colors.textSecondary,
     fontSize: 12,
-    lineHeight: 17,
+    fontWeight: '800',
   },
-  themeItem: {
+  swatchBtn: {
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
+    gap: 4,
+    flex: 1,
+  },
+  swatchBtnActive: {
+    opacity: 1,
+  },
+  swatchLabel: {
+    color: colors.textMuted,
+    fontSize: 9,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  swatchMini: {
+    alignItems: 'center',
+    borderRadius: 10,
+    borderWidth: 2,
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
+  },
+  themeRow: {
     flexDirection: 'row',
-    gap: spacing.md,
-    padding: spacing.md,
+    gap: spacing.sm,
+    justifyContent: 'space-between',
   },
-  themeItemActive: {
-    borderColor: colors.accent,
+  themeSection: {
+    gap: spacing.sm,
   },
-  themeList: {
-    gap: spacing.md,
-  },
-  themeName: {
+  title: {
     color: colors.textPrimary,
-    fontSize: 14,
+    fontSize: typography.heading,
     fontWeight: '900',
+    lineHeight: 28,
+  },
+  toggleLabel: {
+    color: colors.textPrimary,
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  toggleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 4,
   },
   yearOption: {
     alignItems: 'center',
@@ -376,11 +618,5 @@ const styles = StyleSheet.create({
   },
   yearSelector: {
     gap: spacing.sm,
-  },
-  title: {
-    color: colors.textPrimary,
-    fontSize: typography.heading,
-    fontWeight: '900',
-    lineHeight: 28,
   },
 });
