@@ -93,6 +93,13 @@ export function DashboardScreen({ navigation, route }: Props) {
           </Text>
         </View>
       </View>
+      
+      <AppButton
+        label="Switch GitHub User"
+        onPress={() => navigation.replace('ConnectGithub')}
+        variant="secondary"
+        style={{ marginBottom: spacing.md }}
+      />
 
       <View style={styles.statsGrid}>
         <View style={styles.statsRow}>

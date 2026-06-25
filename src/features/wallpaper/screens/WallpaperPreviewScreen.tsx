@@ -2,7 +2,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Slider from '@react-native-community/slider';
 import { Check, Download, Smartphone } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View, Vibration } from 'react-native';
 
 import { useAppDispatch, useAppSelector } from '../../../app/store';
 import { RootStackParamList } from '../../../navigation/types';
@@ -151,20 +151,36 @@ export function WallpaperPreviewScreen({ route }: Props) {
     }
   }
 
-  async function applyWallpaperTo(base64: string, destination: 'home' | 'lock' | 'both') {
+  function applyWallpaperTo(destination: 'home' | 'lock' | 'both') {
     setIsApplying(true);
-    try {
-      await setWallpaper(base64, destination);
-      const destName = destination === 'home' ? 'home screen' : destination === 'lock' ? 'lock screen' : 'home and lock screens';
-      Alert.alert(
-        'Wallpaper applied! 🎉',
-        `Your GitWall is now set as your ${destName}.`,
-      );
-    } catch (error) {
-      Alert.alert('Apply error', String(error));
-    } finally {
-      setIsApplying(false);
-    }
+    
+    // Give the UI a frame to show the loading spinner before we block the thread with Skia
+    setTimeout(async () => {
+      try {
+        const base64 = renderWallpaperToBase64({
+          user: user!,
+          snapshot,
+          contributions: contributions!,
+          theme: { ...selectedTheme, accentColor: activeAccentColor, backgroundColor: activeBgColor },
+          gridColumns,
+          selectedYear,
+          customization,
+        });
+        
+        if (!base64) throw new Error('Could not generate the wallpaper image.');
+
+        await setWallpaper(base64, destination);
+        const destName = destination === 'home' ? 'home screen' : destination === 'lock' ? 'lock screen' : 'home and lock screens';
+        Alert.alert(
+          'Wallpaper applied! 🎉',
+          `Your GitWall is now set as your ${destName}.`,
+        );
+      } catch (error) {
+        Alert.alert('Apply error', String(error));
+      } finally {
+        setIsApplying(false);
+      }
+    }, 50);
   }
 
   async function handleApplyWallpaper() {
@@ -176,28 +192,13 @@ export function WallpaperPreviewScreen({ route }: Props) {
       return;
     }
 
-    const base64 = renderWallpaperToBase64({
-      user,
-      snapshot,
-      contributions,
-      theme: { ...selectedTheme, accentColor: activeAccentColor, backgroundColor: activeBgColor },
-      gridColumns,
-      selectedYear,
-      customization,
-    });
-
-    if (!base64) {
-      Alert.alert('Render failed', 'Could not generate the wallpaper image.');
-      return;
-    }
-
     Alert.alert(
       'Apply Wallpaper',
       'Where would you like to apply the wallpaper?',
       [
-        { text: 'Home Screen', onPress: () => applyWallpaperTo(base64, 'home') },
-        { text: 'Lock Screen', onPress: () => applyWallpaperTo(base64, 'lock') },
-        { text: 'Both', onPress: () => applyWallpaperTo(base64, 'both') },
+        { text: 'Home Screen', onPress: () => applyWallpaperTo('home') },
+        { text: 'Lock Screen', onPress: () => applyWallpaperTo('lock') },
+        { text: 'Both', onPress: () => applyWallpaperTo('both') },
       ],
       { cancelable: true }
     );
@@ -234,6 +235,7 @@ export function WallpaperPreviewScreen({ route }: Props) {
                 accessibilityRole="button"
                 key={theme.id}
                 onPress={() => {
+                  Vibration.vibrate(10);
                   dispatch(setSelectedTheme(theme.id));
                   dispatch(setCustomAccentColor(null));
                   dispatch(setCustomBgColor(null));
@@ -303,7 +305,10 @@ export function WallpaperPreviewScreen({ route }: Props) {
           maximumValue={32}
           step={1}
           value={gridColumns}
-          onValueChange={v => { dispatch(setGridColumns(v)); }}
+          onValueChange={v => {
+            Vibration.vibrate(10);
+            dispatch(setGridColumns(v));
+          }}
           minimumTrackTintColor={activeAccentColor}
           maximumTrackTintColor={colors.border}
           thumbTintColor={activeAccentColor}
@@ -326,7 +331,10 @@ export function WallpaperPreviewScreen({ route }: Props) {
           maximumValue={1}
           step={0.01}
           value={customization.gridPositionY}
-          onValueChange={v => { dispatch(updateCustomization({ gridPositionY: v })); }}
+          onValueChange={v => {
+            Vibration.vibrate(10);
+            dispatch(updateCustomization({ gridPositionY: v }));
+          }}
           minimumTrackTintColor={activeAccentColor}
           maximumTrackTintColor={colors.border}
           thumbTintColor={activeAccentColor}
@@ -426,7 +434,7 @@ export function WallpaperPreviewScreen({ route }: Props) {
           <Text style={styles.toggleLabel}>Username (@handle)</Text>
           <Switch
             value={customization.showUsername}
-            onValueChange={v => { dispatch(updateCustomization({ showUsername: v })); }}
+            onValueChange={v => { Vibration.vibrate(10); dispatch(updateCustomization({ showUsername: v })); }}
             trackColor={{ false: colors.border, true: activeAccentColor }}
             thumbColor="#fff"
           />
@@ -436,7 +444,7 @@ export function WallpaperPreviewScreen({ route }: Props) {
           <Text style={styles.toggleLabel}>Stats (contributions, streaks)</Text>
           <Switch
             value={customization.showStats}
-            onValueChange={v => { dispatch(updateCustomization({ showStats: v })); }}
+            onValueChange={v => { Vibration.vibrate(10); dispatch(updateCustomization({ showStats: v })); }}
             trackColor={{ false: colors.border, true: activeAccentColor }}
             thumbColor="#fff"
           />
@@ -446,7 +454,7 @@ export function WallpaperPreviewScreen({ route }: Props) {
           <Text style={styles.toggleLabel}>Progress text (days left)</Text>
           <Switch
             value={customization.showProgress}
-            onValueChange={v => { dispatch(updateCustomization({ showProgress: v })); }}
+            onValueChange={v => { Vibration.vibrate(10); dispatch(updateCustomization({ showProgress: v })); }}
             trackColor={{ false: colors.border, true: activeAccentColor }}
             thumbColor="#fff"
           />
@@ -456,7 +464,7 @@ export function WallpaperPreviewScreen({ route }: Props) {
           <Text style={styles.toggleLabel}>Contribution Grid</Text>
           <Switch
             value={customization.showGrid}
-            onValueChange={v => { dispatch(updateCustomization({ showGrid: v })); }}
+            onValueChange={v => { Vibration.vibrate(10); dispatch(updateCustomization({ showGrid: v })); }}
             trackColor={{ false: colors.border, true: activeAccentColor }}
             thumbColor="#fff"
           />

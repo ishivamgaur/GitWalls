@@ -34,29 +34,47 @@ export function HeatmapPreview({
   if (selectedYear) {
     const yearDays = buildYearGrid(days, selectedYear);
 
+    const rows = [];
+    for (let i = 0; i < yearDays.length; i += columns) {
+      rows.push(yearDays.slice(i, i + columns));
+    }
+
     return (
       <View style={[styles.yearGrid, { gap, width: actualWidth }]}>
-        {yearDays.map(day => {
-          const level = day.contribution?.level ?? 0;
-          const backgroundColor =
-            level > 0
-              ? accentColor
-              : day.isFuture
-                ? 'rgba(255,255,255,0.055)'
-                : 'rgba(255,255,255,0.16)';
-          const opacity = level > 0 ? [0.16, 0.32, 0.54, 0.76, 1][level] : 1;
-          const cellStyle = {
-            backgroundColor,
-            borderColor: day.isToday ? colors.danger : 'transparent',
-            borderRadius: Math.max(1, cellSize * cellBorderRadius),
-            borderWidth: day.isToday ? Math.max(1, cellSize * 0.18) : 0,
-            height: cellSize,
-            opacity,
-            width: cellSize,
-          };
+        {rows.map((row, rowIndex) => (
+          <View
+            key={`row-${rowIndex}`}
+            style={[
+              styles.yearRow,
+              { 
+                gap,
+                justifyContent: 'flex-start' 
+              }
+            ]}
+          >
+            {row.map(day => {
+              const level = day.contribution?.level ?? 0;
+              const backgroundColor =
+                level > 0
+                  ? accentColor
+                  : day.isFuture
+                    ? 'rgba(255,255,255,0.055)'
+                    : 'rgba(255,255,255,0.16)';
+              const opacity = level > 0 ? [0.16, 0.32, 0.54, 0.76, 1][level] : 1;
+              const cellStyle = {
+                backgroundColor,
+                borderColor: day.isToday ? colors.danger : 'transparent',
+                borderRadius: Math.max(1, cellSize * cellBorderRadius),
+                borderWidth: day.isToday ? Math.max(1, cellSize * 0.18) : 0,
+                height: cellSize,
+                opacity,
+                width: cellSize,
+              };
 
-          return <View key={day.date} style={cellStyle} />;
-        })}
+              return <View key={day.date} style={cellStyle} />;
+            })}
+          </View>
+        ))}
       </View>
     );
   }
@@ -103,8 +121,11 @@ const styles = StyleSheet.create({
   },
   yearGrid: {
     alignSelf: 'center',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
+    flexDirection: 'column',
+    justifyContent: 'flex-start',
   },
+  yearRow: {
+    flexDirection: 'row',
+    width: '100%',
+  }
 });
