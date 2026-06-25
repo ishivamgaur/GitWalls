@@ -23,6 +23,7 @@ import {
   useGetContributionsQuery,
 } from '../../github/api/githubApi';
 import { buildProfileSnapshot } from '../../github/utils/profileStats';
+import { HeatmapPreview } from '../../wallpaper/components/HeatmapPreview';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Dashboard'>;
 
@@ -76,8 +77,8 @@ export function DashboardScreen({ navigation, route }: Props) {
   const streakDisplay = contributions
     ? String(contributions.currentStreak)
     : '—';
-  const todayDisplay = contributions
-    ? String(contributions.todayCount)
+  const totalDisplay = contributions
+    ? String(contributions.totalContributions)
     : '—';
 
   return (
@@ -123,9 +124,9 @@ export function DashboardScreen({ navigation, route }: Props) {
         <View style={styles.statsRow}>
           <StatCard
             icon={<CalendarDays color={colors.blue} size={18} />}
-            label="Today"
+            label="Contributions"
             tone="blue"
-            value={`${todayDisplay} commits`}
+            value={totalDisplay}
           />
           <StatCard
             icon={<Flame color={colors.amber} size={18} />}
@@ -138,6 +139,34 @@ export function DashboardScreen({ navigation, route }: Props) {
             }
           />
         </View>
+      </View>
+
+      <View style={styles.panel}>
+        <View style={styles.panelHeading}>
+          <View>
+            <Text style={styles.panelTitle}>Contribution Heatmap</Text>
+            <Text style={styles.panelCaption}>Your latest 20 weeks on GitHub</Text>
+          </View>
+          {contributionsQuery.isFetching ? (
+            <ActivityIndicator color={colors.accent} size="small" />
+          ) : null}
+        </View>
+        {contributions ? (
+          <View style={styles.heatmapWrap}>
+            <HeatmapPreview
+              accentColor={colors.accent}
+              days={contributions.days}
+              gridColumns={20}
+              width={300}
+            />
+          </View>
+        ) : contributionsQuery.isError ? (
+          <Text style={styles.description}>
+            Contribution activity could not be loaded. Try again shortly.
+          </Text>
+        ) : (
+          <Text style={styles.description}>Loading contribution activity...</Text>
+        )}
       </View>
 
       <View style={styles.panel}>
@@ -249,6 +278,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     textAlign: 'right',
   },
+  heatmapWrap: {
+    alignItems: 'center',
+    overflow: 'hidden',
+    paddingVertical: spacing.sm,
+  },
   kicker: {
     color: colors.accent,
     fontSize: 12,
@@ -302,6 +336,17 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     gap: spacing.md,
     padding: spacing.lg,
+  },
+  panelCaption: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 3,
+  },
+  panelHeading: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
   },
   panelTitle: {
     color: colors.textPrimary,

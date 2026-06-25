@@ -1,6 +1,6 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Slider from '@react-native-community/slider';
-import { Check, Download, RefreshCcw, Smartphone } from 'lucide-react-native';
+import { Check, Download, Smartphone } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -46,15 +46,27 @@ export function WallpaperPreviewScreen({ route }: Props) {
   const snapshot = buildProfileSnapshot(repositories);
   const contributions = contributionsQuery.data;
   const heatmapDays = contributions
-    ? contributions.days.slice(-84).map(day => ({
-        date: day.date,
-        count: day.count,
-      }))
-    : buildSyntheticHeatmap(repositories);
+    ? contributions.days
+    : buildSyntheticHeatmap(repositories).map(day => ({
+        ...day,
+        level: day.count > 0 ? (1 as const) : (0 as const),
+      }));
+  const availableYears = Array.from(
+    new Set(
+      heatmapDays
+        .map(day => Number(day.date.slice(0, 4)))
+        .filter(year => Number.isInteger(year)),
+    ),
+  ).sort((a, b) => b - a);
+  const defaultYear = availableYears[0] ?? new Date().getFullYear();
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
-  const [gridColumns, setGridColumns] = useState(52);
+  const [gridColumns, setGridColumns] = useState(20);
+  const [selectedYear, setSelectedYear] = useState(defaultYear);
+  const selectedHeatmapDays = heatmapDays.filter(day =>
+    day.date.startsWith(`${selectedYear}-`),
+  );
 
   if (!userQuery.data) {
     return (
@@ -83,6 +95,7 @@ export function WallpaperPreviewScreen({ route }: Props) {
         contributions,
         theme: selectedTheme,
         gridColumns,
+        selectedYear,
       });
 
       if (!base64) {
@@ -102,6 +115,22 @@ export function WallpaperPreviewScreen({ route }: Props) {
     }
   }
 
+  async function applyWallpaperTo(base64: string, destination: 'home' | 'lock' | 'both') {
+    setIsApplying(true);
+    try {
+      await setWallpaper(base64, destination);
+      const destName = destination === 'home' ? 'home screen' : destination === 'lock' ? 'lock screen' : 'home and lock screens';
+      Alert.alert(
+        'Wallpaper applied! 🎉',
+        `Your GitWall is now set as your ${destName}.`,
+      );
+    } catch (error) {
+      Alert.alert('Apply error', String(error));
+    } finally {
+      setIsApplying(false);
+    }
+  }
+
   async function handleApplyWallpaper() {
     if (!contributions || !user) {
       Alert.alert(
@@ -111,31 +140,29 @@ export function WallpaperPreviewScreen({ route }: Props) {
       return;
     }
 
-    setIsApplying(true);
-    try {
-      const base64 = renderWallpaperToBase64({
-        user,
-        snapshot,
-        contributions,
-        theme: selectedTheme,
-        gridColumns,
-      });
+    const base64 = renderWallpaperToBase64({
+      user,
+      snapshot,
+      contributions,
+      theme: selectedTheme,
+      gridColumns,
+    });
 
-      if (!base64) {
-        Alert.alert('Render failed', 'Could not generate the wallpaper image.');
-        return;
-      }
-
-      await setWallpaper(base64, 'both');
-      Alert.alert(
-        'Wallpaper applied! 🎉',
-        'Your GitWall is now set as your home and lock screen wallpaper.',
-      );
-    } catch (error) {
-      Alert.alert('Apply error', String(error));
-    } finally {
-      setIsApplying(false);
+    if (!base64) {
+      Alert.alert('Render failed', 'Could not generate the wallpaper image.');
+      return;
     }
+
+    Alert.alert(
+      'Apply Wallpaper',
+      'Where would you like to apply the wallpaper?',
+      [
+        { text: 'Home Screen', onPress: () => applyWallpaperTo(base64, 'home') },
+        { text: 'Lock Screen', onPress: () => applyWallpaperTo(base64, 'lock') },
+        { text: 'Both', onPress: () => applyWallpaperTo(base64, 'both') },
+      ],
+      { cancelable: true }
+    );
   }
 
   return (
@@ -148,11 +175,12 @@ export function WallpaperPreviewScreen({ route }: Props) {
       <PhoneWallpaperPreview
         accentColor={selectedTheme.accentColor}
         backgroundColor={selectedTheme.backgroundColor}
-        heatmapDays={heatmapDays}
+        heatmapDays={selectedHeatmapDays}
         snapshot={snapshot}
         contributions={contributions ?? undefined}
         user={userQuery.data}
         gridColumns={gridColumns}
+        selectedYear={selectedYear}
       />
 
       <View style={styles.themeList}>
@@ -187,13 +215,13 @@ export function WallpaperPreviewScreen({ route }: Props) {
 
       <View style={styles.gridSelector}>
         <View style={styles.gridSelectorHeader}>
-          <Text style={styles.kicker}>Time Density</Text>
-          <Text style={styles.gridValue}>{gridColumns} weeks</Text>
+          <Text style={styles.kicker}>Column Density</Text>
+          <Text style={styles.gridValue}>{gridColumns} columns</Text>
         </View>
         <Slider
-          style={{ width: '100%', height: 40 }}
-          minimumValue={4}
-          maximumValue={52}
+          style={styles.slider}
+          minimumValue={14}
+          maximumValue={32}
           step={1}
           value={gridColumns}
           onValueChange={setGridColumns}
@@ -202,7 +230,35 @@ export function WallpaperPreviewScreen({ route }: Props) {
           thumbTintColor={colors.accent}
         />
       </View>
+      <View style={styles.yearSelector}>
+        <Text style={styles.kicker}>Year</Text>
+        <View style={styles.yearOptions}>
+          {availableYears.map(year => {
+            const isSelected = selectedYear === year;
 
+            return (
+              <Pressable
+                accessibilityRole="button"
+                key={year}
+                onPress={() => setSelectedYear(year)}
+                style={[
+                  styles.yearOption,
+                  isSelected ? styles.yearOptionActive : null,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.yearOptionText,
+                    isSelected ? styles.yearOptionTextActive : null,
+                  ]}
+                >
+                  {year}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
       <View style={styles.actions}>
         <AppButton
           icon={<Download color={colors.background} size={18} />}
@@ -230,6 +286,11 @@ const styles = StyleSheet.create({
     gap: 0,
     marginTop: spacing.xs,
   },
+  header: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xl,
+  },
   gridSelectorHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -241,14 +302,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
   },
-  header: {
-    gap: spacing.sm,
-  },
   kicker: {
     color: colors.accent,
     fontSize: 12,
     fontWeight: '900',
     textTransform: 'uppercase',
+  },
+  slider: {
+    height: 40,
+    width: '100%',
   },
   swatch: {
     borderRadius: 8,
@@ -285,6 +347,35 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     fontSize: 14,
     fontWeight: '900',
+  },
+  yearOption: {
+    alignItems: 'center',
+    borderColor: colors.border,
+    borderRadius: 8,
+    borderWidth: 1,
+    minWidth: 72,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  yearOptionActive: {
+    backgroundColor: colors.surfaceRaised,
+    borderColor: colors.accent,
+  },
+  yearOptionText: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  yearOptionTextActive: {
+    color: colors.accent,
+  },
+  yearOptions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  yearSelector: {
+    gap: spacing.sm,
   },
   title: {
     color: colors.textPrimary,

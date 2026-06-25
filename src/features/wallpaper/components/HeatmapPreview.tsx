@@ -1,66 +1,109 @@
+import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-type HeatmapDay = {
-  count: number;
-  date: string;
-};
+import { ContributionDay } from '../../github/types';
+import { buildContributionWeeks } from '../../github/utils/contributionGrid';
+import { buildYearGrid } from '../../github/utils/yearGrid';
+import { colors } from '../../../shared/theme/tokens';
 
 type HeatmapPreviewProps = {
-  days: HeatmapDay[];
+  days: ContributionDay[];
   accentColor: string;
   gridColumns: number;
+  maxHeight?: number;
+  selectedYear?: number;
+  width?: number;
 };
 
-export function HeatmapPreview({ days, accentColor, gridColumns }: HeatmapPreviewProps) {
-  // The phone container is ~250px wide minus padding (40).
-  const availableWidth = 200;
-  const gap = gridColumns <= 18 ? 3 : 2;
-  let cellSize = (availableWidth - gap * (gridColumns - 1)) / gridColumns;
-  
-  // Cap the cell size in the preview just like the real renderer
-  if (cellSize > 12) {
-    cellSize = 12;
+export function HeatmapPreview({
+  accentColor,
+  days,
+  gridColumns,
+  maxHeight = 250,
+  selectedYear,
+  width = 200,
+}: HeatmapPreviewProps) {
+  const columns = Math.max(4, Math.min(52, Math.round(gridColumns)));
+  const gap = columns >= 30 ? 2 : 3;
+  const totalDays = selectedYear ? buildYearGrid(days, selectedYear).length : 0;
+  const rows = selectedYear ? Math.ceil(totalDays / columns) : 7;
+  const widthCellSize = (width - gap * (columns - 1)) / columns;
+  const heightCellSize = (maxHeight - gap * (rows - 1)) / rows;
+  const cellSize = Math.max(2, Math.min(10, widthCellSize, heightCellSize));
+  const actualWidth = cellSize * columns + gap * (columns - 1);
+
+  if (selectedYear) {
+    const yearDays = buildYearGrid(days, selectedYear);
+
+    return (
+      <View style={[styles.yearGrid, { gap, width: actualWidth }]}>
+        {yearDays.map(day => {
+          const level = day.contribution?.level ?? 0;
+          const backgroundColor =
+            level > 0
+              ? accentColor
+              : day.isFuture
+                ? 'rgba(255,255,255,0.055)'
+                : 'rgba(255,255,255,0.16)';
+          const opacity = level > 0 ? [0.16, 0.32, 0.54, 0.76, 1][level] : 1;
+          const cellStyle = {
+            backgroundColor,
+            borderColor: day.isToday ? colors.danger : 'transparent',
+            borderRadius: Math.max(1, cellSize * 0.25),
+            borderWidth: day.isToday ? Math.max(1, cellSize * 0.18) : 0,
+            height: cellSize,
+            opacity,
+            width: cellSize,
+          };
+
+          return <View key={day.date} style={cellStyle} />;
+        })}
+      </View>
+    );
   }
-  const actualWidth = cellSize * gridColumns + gap * (gridColumns - 1);
-  
-  // Slice to the correct number of days
-  const visibleDays = days.slice(-gridColumns * 7);
+
+  const contributionWeeks = buildContributionWeeks(days, columns);
 
   return (
     <View style={[styles.grid, { gap, width: actualWidth }]}>
-      {visibleDays.map(day => {
-        const opacity = day.count === 0 ? 0.14 : Math.min(0.34 + day.count * 0.2, 1);
+      {contributionWeeks.map((week, weekIndex) => (
+        <View key={weekIndex} style={[styles.week, { gap }]}>
+          {Array.from({ length: 7 }, (_value, dayIndex) => {
+            const day = week[dayIndex];
+            const opacity = day
+              ? [0.08, 0.28, 0.5, 0.72, 1][day.level]
+              : 0.04;
+            const cellStyle = {
+              backgroundColor: day?.level ? accentColor : '#FFFFFF',
+              borderRadius: Math.max(1, cellSize * 0.25),
+              height: cellSize,
+              opacity,
+              width: cellSize,
+            };
 
-        return (
-          <View
-            key={day.date + Math.random()}
-            style={[
-              styles.cell,
-              {
-                backgroundColor: accentColor,
-                opacity,
-                width: cellSize,
-                height: cellSize,
-              },
-            ]}
-          />
-        );
-      })}
+            return (
+              <View
+                key={day?.date ?? `${weekIndex}-${dayIndex}`}
+                style={cellStyle}
+              />
+            );
+          })}
+        </View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  cell: {
-    borderRadius: 2,
-    height: 8,
-    width: 8,
-  },
   grid: {
-    alignContent: 'flex-start',
+    flexDirection: 'row',
+    justifyContent: 'center',
+  },
+  week: {
+    flexDirection: 'column',
+  },
+  yearGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 4,
-    width: 140,
   },
 });

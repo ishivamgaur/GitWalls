@@ -1,158 +1,175 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, radii, spacing } from '../../../shared/theme/tokens';
-import { ContributionData, GithubProfileSnapshot, GithubUser } from '../../github/types';
+import {
+  ContributionData,
+  ContributionDay,
+  GithubProfileSnapshot,
+  GithubUser,
+} from '../../github/types';
+import { getYearProgress } from '../../github/utils/yearGrid';
 import { HeatmapPreview } from './HeatmapPreview';
 
 type PhoneWallpaperPreviewProps = {
   user: GithubUser;
   snapshot: GithubProfileSnapshot;
   contributions?: ContributionData;
-  heatmapDays: Array<{
-    count: number;
-    date: string;
-  }>;
+  heatmapDays: ContributionDay[];
   accentColor: string;
   backgroundColor: string;
   gridColumns: number;
+  selectedYear: number;
 };
 
 export function PhoneWallpaperPreview({
-  user,
-  snapshot,
-  contributions,
-  heatmapDays,
   accentColor,
   backgroundColor,
+  contributions,
   gridColumns,
+  heatmapDays,
+  selectedYear,
+  user,
 }: PhoneWallpaperPreviewProps) {
-  const streakDisplay = contributions
-    ? String(contributions.currentStreak)
-    : '—';
+  const progress = getYearProgress(selectedYear);
+  const selectedYearContributions = heatmapDays.reduce(
+    (total, day) => total + day.count,
+    0,
+  );
 
   return (
     <View style={styles.shell}>
       <View style={[styles.phone, { backgroundColor }]}>
         <View style={styles.statusBar} />
-        <Text style={[styles.username, { color: accentColor }]}>@{user.login}</Text>
-        <Text style={styles.name}>{user.name ?? user.login}</Text>
-        <View style={styles.heroStat}>
-          <Text style={styles.heroLabel}>Current Streak</Text>
-          <Text style={[styles.heroValue, { color: accentColor }]}>
-            {streakDisplay}
+
+        <View style={styles.identity}>
+          <Text style={[styles.eyebrow, { color: accentColor }]}>
+            GITHUB ACTIVITY
           </Text>
-          <Text style={styles.heroUnit}>days</Text>
+          <Text style={styles.username}>@{user.login}</Text>
         </View>
-        <HeatmapPreview days={heatmapDays} accentColor={accentColor} gridColumns={gridColumns} />
+
+        <HeatmapPreview
+          accentColor={accentColor}
+          days={heatmapDays}
+          gridColumns={gridColumns}
+          selectedYear={selectedYear}
+        />
+
+        <View style={styles.progress}>
+          <Text style={[styles.progressStrong, { color: accentColor }]}>
+            {progress.daysLeft === 0
+              ? 'Year complete'
+              : `${progress.daysLeft} days left`}
+          </Text>
+          <Text style={styles.progressMuted}>
+            {' '}
+            · Day {progress.currentDay} of {progress.totalDays}
+          </Text>
+        </View>
+
         <View style={styles.stats}>
-          <WallpaperStat label="Repos" value={String(user.public_repos)} />
-          <WallpaperStat label="Stars" value={String(snapshot.totalStars)} />
-          <WallpaperStat label="Followers" value={String(user.followers)} />
-        </View>
-        <View style={styles.footer}>
-          <Text style={styles.footerLabel}>Primary language</Text>
-          <Text style={[styles.footerValue, { color: accentColor }]}>
-            {snapshot.primaryLanguage}
-          </Text>
+          <PreviewStat
+            label="Contributions"
+            value={contributions ? String(selectedYearContributions) : '—'}
+          />
+          <PreviewStat
+            label="Current streak"
+            value={contributions ? `${contributions.currentStreak}d` : '—'}
+          />
+          <PreviewStat
+            label="Longest streak"
+            value={contributions ? `${contributions.longestStreak}d` : '—'}
+          />
         </View>
       </View>
     </View>
   );
 }
 
-function WallpaperStat({ label, value }: { label: string; value: string }) {
+function PreviewStat({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.wallpaperStat}>
-      <Text style={styles.wallpaperStatValue}>{value}</Text>
-      <Text style={styles.wallpaperStatLabel}>{label}</Text>
+    <View style={styles.stat}>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  footer: {
-    marginTop: 'auto',
-  },
-  footerLabel: {
-    color: colors.textMuted,
-    fontSize: 10,
-    fontWeight: '800',
-    textTransform: 'uppercase',
-  },
-  footerValue: {
-    fontSize: 17,
+  eyebrow: {
+    fontSize: 8,
     fontWeight: '900',
-    marginTop: 4,
+    letterSpacing: 1.2,
   },
-  heroLabel: {
-    color: colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  heroStat: {
-    marginVertical: spacing.lg,
-  },
-  heroUnit: {
-    color: colors.textMuted,
-    fontSize: 13,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  heroValue: {
-    fontSize: 42,
-    fontWeight: '900',
-  },
-  name: {
-    color: colors.textPrimary,
-    fontSize: 22,
-    fontWeight: '900',
+  identity: {
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   phone: {
+    alignItems: 'center',
     aspectRatio: 9 / 19.5,
     borderColor: colors.border,
     borderRadius: 28,
     borderWidth: 2,
-    gap: spacing.sm,
+    gap: spacing.lg,
+    justifyContent: 'center',
     overflow: 'hidden',
     padding: spacing.xl,
     width: 250,
+  },
+  progress: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+  },
+  progressMuted: {
+    color: colors.textMuted,
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  progressStrong: {
+    fontSize: 9,
+    fontWeight: '900',
   },
   shell: {
     alignItems: 'center',
     paddingVertical: spacing.md,
   },
+  stat: {
+    alignItems: 'center',
+    flex: 1,
+    gap: 3,
+  },
+  statLabel: {
+    color: colors.textMuted,
+    fontSize: 7,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
   stats: {
+    borderTopColor: colors.border,
+    borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.xl,
+    paddingTop: spacing.md,
+    width: '100%',
   },
   statusBar: {
     alignSelf: 'center',
     backgroundColor: colors.surfaceRaised,
     borderRadius: radii.sm,
     height: 4,
-    marginBottom: spacing.lg,
+    position: 'absolute',
+    top: 16,
     width: 78,
   },
-  username: {
-    fontSize: 12,
+  statValue: {
+    color: colors.textPrimary,
+    fontSize: 14,
     fontWeight: '900',
   },
-  wallpaperStat: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: 7,
-    flex: 1,
-    padding: spacing.sm,
-  },
-  wallpaperStatLabel: {
-    color: colors.textMuted,
-    fontSize: 9,
-    fontWeight: '800',
-    marginTop: 3,
-  },
-  wallpaperStatValue: {
+  username: {
     color: colors.textPrimary,
-    fontSize: 15,
+    fontSize: 20,
     fontWeight: '900',
   },
 });

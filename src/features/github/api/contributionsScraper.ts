@@ -29,6 +29,10 @@ export async function fetchContributions(
   const html = await response.text();
   const days = parseContributionHtml(html);
 
+  if (days.length === 0) {
+    throw new Error('GitHub returned no contribution calendar data');
+  }
+
   return buildContributionData(days);
 }
 
@@ -40,45 +44,36 @@ export async function fetchContributions(
  *
  * We capture both attributes with a single regex sweep.
  */
-function parseContributionHtml(html: string): ContributionDay[] {
+export function parseContributionHtml(html: string): ContributionDay[] {
   const days: ContributionDay[] = [];
 
-  // Match td elements with data-date and data-level attributes.
-  // GitHub may order the attributes either way, so we handle both.
+  // GitHub places the exact count in a tooltip immediately after each cell.
+  // Read the opening tag independently so attribute order changes are safe.
   const cellPattern =
-    /data-date="(\d{4}-\d{2}-\d{2})"[^>]*data-level="([0-4])"/g;
+    /<td\b([^>]*\bdata-date="\d{4}-\d{2}-\d{2}"[^>]*)><\/td>\s*<tool-tip\b[^>]*>([\s\S]*?)<\/tool-tip>/g;
 
   let match = cellPattern.exec(html);
   while (match !== null) {
-    const date = match[1];
-    const level = Number(match[2]) as ContributionDay['level'];
+    const attributes = match[1];
+    const tooltip = match[2];
+    const date = attributes.match(
+      /\bdata-date="(\d{4}-\d{2}-\d{2})"/,
+    )?.[1];
+    const levelMatch = attributes.match(/\bdata-level="([0-4])"/)?.[1];
 
-    // Approximate commit count from the level when the exact count
-    // is not embedded in the HTML attributes.
-    const count = levelToApproximateCount(level);
+    if (date && levelMatch) {
+      const level = Number(levelMatch) as ContributionDay['level'];
+      const countMatch = tooltip.match(/([\d,]+)\s+contributions?/i);
+      const count = countMatch
+        ? Number(countMatch[1].replace(/,/g, ''))
+        : levelToApproximateCount(level);
 
-    days.push({ date, count, level });
+      days.push({ date, count, level });
+    }
+
     match = cellPattern.exec(html);
   }
 
-  // Also try the reverse attribute order pattern.
-  const reversePattern =
-    /data-level="([0-4])"[^>]*data-date="(\d{4}-\d{2}-\d{2})"/g;
-
-  const existingDates = new Set(days.map(day => day.date));
-  let reverseMatch = reversePattern.exec(html);
-  while (reverseMatch !== null) {
-    const level = Number(reverseMatch[1]) as ContributionDay['level'];
-    const date = reverseMatch[2];
-
-    if (!existingDates.has(date)) {
-      days.push({ date, count: levelToApproximateCount(level), level });
-      existingDates.add(date);
-    }
-    reverseMatch = reversePattern.exec(html);
-  }
-
-  // Sort chronologically.
   days.sort((a, b) => a.date.localeCompare(b.date));
 
   return days;
@@ -106,7 +101,7 @@ function levelToApproximateCount(level: ContributionDay['level']): number {
 function buildContributionData(days: ContributionDay[]): ContributionData {
   const totalContributions = days.reduce((sum, day) => sum + day.count, 0);
 
-  const todayString = new Date().toISOString().slice(0, 10);
+  const todayString = toLocalDateKey(new Date());
   const todayEntry = days.find(day => day.date === todayString);
   const todayCount = todayEntry?.count ?? 0;
 
@@ -144,7 +139,7 @@ function calculateCurrentStreak(days: ContributionDay[]): number {
   let checkDate = new Date(today);
 
   // If today has no contributions yet, start checking from yesterday.
-  const todayString = checkDate.toISOString().slice(0, 10);
+  const todayString = toLocalDateKey(checkDate);
   const todayEntry = days.find(day => day.date === todayString);
   if (!todayEntry || todayEntry.count === 0) {
     checkDate.setDate(checkDate.getDate() - 1);
@@ -152,7 +147,7 @@ function calculateCurrentStreak(days: ContributionDay[]): number {
 
   // Walk backwards day by day.
   while (true) {
-    const dateString = checkDate.toISOString().slice(0, 10);
+    const dateString = toLocalDateKey(checkDate);
     const entry = days.find(day => day.date === dateString);
 
     if (!entry || entry.count === 0) {
@@ -183,4 +178,12 @@ function calculateLongestStreak(days: ContributionDay[]): number {
   }
 
   return longest;
+}
+
+function toLocalDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
 }

@@ -2,6 +2,7 @@ package com.gitwallmobile.wallpaper
 
 import android.app.WallpaperManager
 import android.graphics.BitmapFactory
+import android.graphics.Rect
 import android.util.Base64
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -40,7 +41,8 @@ class WallpaperModule(reactContext: ReactApplicationContext) :
                 else -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
             }
 
-            manager.setBitmap(bitmap, null, true, flag)
+            val fullImageCrop = Rect(0, 0, bitmap.width, bitmap.height)
+            manager.setBitmap(bitmap, fullImageCrop, true, flag)
             bitmap.recycle()
 
             promise.resolve(true)
