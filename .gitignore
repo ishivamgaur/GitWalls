@@ -38,6 +38,10 @@ local.properties
 # node.js
 #
 node_modules/
+.npm-cache/
+.dotslash-cache/
+metro.log
+metro.err.log
 npm-debug.log
 yarn-error.log
 

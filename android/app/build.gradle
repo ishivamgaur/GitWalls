@@ -85,6 +85,12 @@ android {
         versionCode 1
         versionName "1.0"
     }
+
+    externalNativeBuild {
+        cmake {
+            buildStagingDirectory "C:/tmp/GitWall_cxx"
+        }
+    }
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -110,6 +116,9 @@ android {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+
+    // WorkManager for scheduled background wallpaper updates
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
