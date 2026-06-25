@@ -7,6 +7,7 @@ import {
   Star,
   UserRound,
   WandSparkles,
+  Users,
 } from 'lucide-react-native';
 import { ReactNode, useEffect } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -33,7 +34,7 @@ export function DashboardScreen({ navigation, route }: Props) {
   const repositoriesQuery = useGetUserRepositoriesQuery(username);
   const contributionsQuery = useGetContributionsQuery(username);
   const repositories = repositoriesQuery.data ?? [];
-  const snapshot = buildProfileSnapshot(repositories);
+  const snapshot = buildProfileSnapshot(repositories, username);
   const contributions = contributionsQuery.data;
   const isLoading = userQuery.isFetching || repositoriesQuery.isFetching;
 
@@ -109,7 +110,7 @@ export function DashboardScreen({ navigation, route }: Props) {
           <StatCard
             icon={<Package color={colors.accent} size={18} />}
             label="Repositories"
-            value={String(user.public_repos)}
+            value={String(user.public_repos + (user.total_private_repos || 0))}
           />
           <StatCard
             icon={<Star color={colors.amber} size={18} />}
@@ -120,10 +121,10 @@ export function DashboardScreen({ navigation, route }: Props) {
         </View>
         <View style={styles.statsRow}>
           <StatCard
-            icon={<UserRound color={colors.blue} size={18} />}
-            label="Followers"
+            icon={<Users color={colors.blue} size={18} />}
+            label="Collaborations"
             tone="blue"
-            value={String(user.followers)}
+            value={String(snapshot.totalCollaboratedProjects)}
           />
           <StatCard
             icon={<Flame color={colors.accent} size={18} />}

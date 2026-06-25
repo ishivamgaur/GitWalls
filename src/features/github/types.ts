@@ -10,6 +10,7 @@ export type GithubUser = {
   login: string;
   name: string | null;
   public_repos: number;
+  total_private_repos?: number;
 };
 
 export type GithubRepository = {
@@ -23,10 +24,14 @@ export type GithubRepository = {
   pushed_at: string | null;
   stargazers_count: number;
   updated_at: string;
+  owner: {
+    login: string;
+  };
 };
 
 export type GithubProfileSnapshot = {
   totalStars: number;
+  totalCollaboratedProjects: number;
   primaryLanguage: string;
   mostStarredRepository?: GithubRepository;
   recentlyUpdatedRepository?: GithubRepository;

@@ -173,7 +173,7 @@ export function WallpaperPreviewScreen({ route }: Props) {
         const destName = destination === 'home' ? 'home screen' : destination === 'lock' ? 'lock screen' : 'home and lock screens';
         Alert.alert(
           'Wallpaper applied! 🎉',
-          `Your GitWall is now set as your ${destName}.`,
+          `Your GitWalls is now set as your ${destName}.`,
         );
       } catch (error) {
         Alert.alert('Apply error', String(error));
@@ -208,7 +208,7 @@ export function WallpaperPreviewScreen({ route }: Props) {
     <Screen>
       <View style={styles.header}>
         <Text style={styles.kicker}>Theme preview</Text>
-        <Text style={styles.title}>Customize your GitWall.</Text>
+        <Text style={styles.title}>Customize your GitWalls.</Text>
       </View>
 
       <PhoneWallpaperPreview

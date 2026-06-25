@@ -2,8 +2,13 @@ import { GithubProfileSnapshot, GithubRepository } from '../types';
 
 export function buildProfileSnapshot(
   repositories: GithubRepository[] = [],
+  username: string = '',
 ): GithubProfileSnapshot {
   const ownRepositories = repositories.filter(repository => !repository.fork);
+  const totalCollaboratedProjects = repositories.filter(
+    r => r.owner && r.owner.login.toLowerCase() !== username.toLowerCase()
+  ).length;
+  
   const source = ownRepositories.length > 0 ? ownRepositories : repositories;
   const totalStars = source.reduce(
     (total, repository) => total + repository.stargazers_count,
@@ -35,6 +40,7 @@ export function buildProfileSnapshot(
 
   return {
     totalStars,
+    totalCollaboratedProjects,
     primaryLanguage: languageUsage[0]?.language ?? 'Unknown',
     mostStarredRepository: [...source].sort(
       (a, b) => b.stargazers_count - a.stargazers_count,

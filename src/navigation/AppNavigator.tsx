@@ -31,7 +31,7 @@ export function AppNavigator() {
       <Stack.Screen
         name="ConnectGithub"
         component={ConnectGithubScreen}
-        options={{ title: 'GitWall' }}
+        options={{ title: 'GitWalls' }}
       />
       <Stack.Screen
         name="Dashboard"
