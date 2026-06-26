@@ -73,15 +73,36 @@ export function PhoneWallpaperPreview({
 
           {customization.showProgress && (
             <View style={styles.progress}>
-              <Text style={[styles.progressStrong, { color: accentColor, fontSize: 13 * customization.textScale }]}>
+              <Text style={[styles.progressNumber, { color: accentColor, fontSize: 24 * customization.textScale }]}>
                 {progress.daysLeft === 0
-                  ? 'Year complete'
-                  : `${progress.daysLeft} days left`}
+                  ? progress.totalDays
+                  : progress.daysLeft}
               </Text>
-              <Text style={[styles.progressMuted, { fontSize: 12 * customization.textScale }]}>
-                {' '}
-                · Day {progress.currentDay} of {progress.totalDays}
-              </Text>
+              <View style={styles.progressCopy}>
+                <Text style={[styles.progressStrong, { fontSize: 10 * customization.textScale }]}>
+                  {progress.daysLeft === 0 ? 'Year complete' : 'days left'}
+                </Text>
+                <Text style={[styles.progressMuted, { fontSize: 8 * customization.textScale }]}>
+                  Day {progress.currentDay} of {progress.totalDays}
+                </Text>
+              </View>
+            </View>
+          )}
+
+          {customization.showProgress && (
+            <View style={styles.progressTrack}>
+              <View
+                style={[
+                  styles.progressFill,
+                  {
+                    backgroundColor: accentColor,
+                    width: `${Math.min(
+                      100,
+                      Math.max(0, (progress.currentDay / progress.totalDays) * 100),
+                    )}%`,
+                  },
+                ]}
+              />
             </View>
           )}
 
@@ -150,17 +171,49 @@ const styles = StyleSheet.create({
   },
   progress: {
     alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.055)',
+    borderColor: 'rgba(255,255,255,0.12)',
+    borderRadius: radii.lg,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
-    justifyContent: 'center',
+    gap: spacing.sm,
+    justifyContent: 'flex-start',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    width: '100%',
+  },
+  progressCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  progressFill: {
+    borderRadius: 999,
+    height: '100%',
+  },
+  progressNumber: {
+    fontSize: 24,
+    fontWeight: '900',
+    minWidth: 52,
+    textAlign: 'center',
   },
   progressMuted: {
     color: colors.textMuted,
-    fontSize: 12,
+    fontSize: 8,
     fontWeight: '700',
   },
   progressStrong: {
-    fontSize: 13,
+    color: colors.textPrimary,
+    fontSize: 10,
     fontWeight: '900',
+    textTransform: 'uppercase',
+  },
+  progressTrack: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 999,
+    height: 5,
+    marginTop: -spacing.md,
+    overflow: 'hidden',
+    width: '100%',
   },
   shell: {
     alignItems: 'center',

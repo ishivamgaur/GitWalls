@@ -1,9 +1,10 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Code2, Sparkles } from 'lucide-react-native';
+import { Sparkles } from 'lucide-react-native';
 import { useEffect, useState, useRef } from 'react';
 import { StyleSheet, Text, View, Linking, Alert, ActivityIndicator } from 'react-native';
 
 import { RootStackParamList } from '../../../navigation/types';
+import { GitWallsLogoMark } from '../../../shared/brand/GitWallsLogo';
 import { AppButton } from '../../../shared/ui/AppButton';
 import { Screen } from '../../../shared/ui/Screen';
 import { TextField } from '../../../shared/ui/TextField';
@@ -134,8 +135,9 @@ export function ConnectGithubScreen({ navigation }: Props) {
     <Screen>
       <View style={styles.hero}>
         <View style={styles.logo}>
-          <Code2 color={colors.accent} size={34} strokeWidth={2.4} />
+          <GitWallsLogoMark size={64} />
         </View>
+        <Text style={styles.brand}>GitWalls</Text>
         <Text style={styles.kicker}>Developer wallpaper engine</Text>
         <Text style={styles.title}>Turn GitHub progress into your lock screen.</Text>
         <Text style={styles.description}>
@@ -218,13 +220,19 @@ const styles = StyleSheet.create({
   },
   logo: {
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     height: 64,
     justifyContent: 'center',
     width: 64,
+  },
+  brand: {
+    color: colors.textPrimary,
+    fontSize: 18,
+    fontWeight: '900',
+    letterSpacing: 0,
   },
   kicker: {
     color: colors.accent,

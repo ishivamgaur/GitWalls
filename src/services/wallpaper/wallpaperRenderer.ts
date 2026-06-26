@@ -108,7 +108,7 @@ export function renderWallpaperToBase64(
 
   if (custom.showProgress) {
     if (totalContentHeight > 0) totalContentHeight += elementGap;
-    totalContentHeight += 56; // height of progress text
+    totalContentHeight += 150; // height of progress badge + track
   }
 
   if (custom.showStats) {
@@ -211,46 +211,98 @@ export function renderWallpaperToBase64(
     currentY += gridHeight;
   }
 
-  // --- Draw Progress text (if enabled) ---
+  // --- Draw Progress badge (if enabled) ---
   if (custom.showProgress) {
     if (custom.showUsername || custom.showGrid) currentY += elementGap;
-    
-    currentY += 56; // move down by font size to draw baseline
-    const progressY = currentY;
-    
+
     const progressStrong =
       progress.daysLeft === 0
-        ? 'Year complete'
-        : `${progress.daysLeft} days left`;
-    const progressMuted = ` · Day ${progress.currentDay} of ${progress.totalDays}`;
+        ? String(progress.totalDays)
+        : String(progress.daysLeft);
+    const progressLabel = progress.daysLeft === 0 ? 'YEAR COMPLETE' : 'DAYS LEFT';
+    const progressMuted = `Day ${progress.currentDay} of ${progress.totalDays}`;
+    const badgeWidth = Math.min(availableWidth, 760);
+    const badgeHeight = 118;
+    const badgeX = (WIDTH - badgeWidth) / 2;
+    const badgeY = currentY;
+    const badgePaint = Skia.Paint();
+    badgePaint.setAntiAlias(true);
+    badgePaint.setColor(Skia.Color('rgba(255,255,255,0.055)'));
+    canvas.drawRRect(
+      Skia.RRectXY(Skia.XYWHRect(badgeX, badgeY, badgeWidth, badgeHeight), 34, 34),
+      badgePaint,
+    );
+
+    const borderPaint = Skia.Paint();
+    borderPaint.setAntiAlias(true);
+    borderPaint.setColor(Skia.Color('rgba(255,255,255,0.12)'));
+    canvas.drawRRect(
+      Skia.RRectXY(Skia.XYWHRect(badgeX, badgeY, badgeWidth, badgeHeight), 34, 34),
+      borderPaint,
+    );
+
     const { paint: progressPaint, font: progressFont } = textPaint(
       payload.theme.accentColor,
-      56 * (custom.textScale ?? 1),
+      70 * (custom.textScale ?? 1),
+      '900',
+    );
+    const { paint: progressLabelPaint, font: progressLabelFont } = textPaint(
+      '#F4FFF8',
+      31 * (custom.textScale ?? 1),
       '900',
     );
     const { paint: progressMutedPaint, font: progressMutedFont } = textPaint(
       '#6D8175',
-      52 * (custom.textScale ?? 1),
+      26 * (custom.textScale ?? 1),
       'bold',
     );
-    const progressWidth =
-      progressFont.measureText(progressStrong).width +
-      progressMutedFont.measureText(progressMuted).width;
-    const progressX = (WIDTH - progressWidth) / 2;
+    const numberX = badgeX + 44;
+    const copyX = numberX + 150;
+    const numberBaseline = badgeY + 78;
     canvas.drawText(
       progressStrong,
-      progressX,
-      progressY,
+      numberX,
+      numberBaseline,
       progressPaint,
       progressFont,
     );
     canvas.drawText(
+      progressLabel,
+      copyX,
+      badgeY + 50,
+      progressLabelPaint,
+      progressLabelFont,
+    );
+    canvas.drawText(
       progressMuted,
-      progressX + progressFont.measureText(progressStrong).width,
-      progressY,
+      copyX,
+      badgeY + 84,
       progressMutedPaint,
       progressMutedFont,
     );
+
+    const trackPaint = Skia.Paint();
+    trackPaint.setAntiAlias(true);
+    trackPaint.setColor(Skia.Color('rgba(255,255,255,0.08)'));
+    const trackX = badgeX;
+    const trackY = badgeY + badgeHeight + 24;
+    canvas.drawRRect(
+      Skia.RRectXY(Skia.XYWHRect(trackX, trackY, badgeWidth, 12), 6, 6),
+      trackPaint,
+    );
+    const fillPaint = Skia.Paint();
+    fillPaint.setAntiAlias(true);
+    fillPaint.setColor(Skia.Color(payload.theme.accentColor));
+    const progressRatio = Math.min(
+      1,
+      Math.max(0, progress.currentDay / progress.totalDays),
+    );
+    canvas.drawRRect(
+      Skia.RRectXY(Skia.XYWHRect(trackX, trackY, badgeWidth * progressRatio, 12), 6, 6),
+      fillPaint,
+    );
+
+    currentY += 150;
   }
 
   // --- Draw Stats (if enabled) ---
