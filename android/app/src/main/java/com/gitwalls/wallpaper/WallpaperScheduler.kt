@@ -1,4 +1,4 @@
-package com.gitwallmobile.wallpaper
+package com.gitwalls.wallpaper
 
 import android.content.Context
 import androidx.work.Constraints

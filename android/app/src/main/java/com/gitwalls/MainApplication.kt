@@ -1,4 +1,4 @@
-package com.gitwallmobile
+package com.gitwalls
 
 import android.app.Application
 import com.facebook.react.PackageList
@@ -6,7 +6,7 @@ import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
 import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
-import com.gitwallmobile.wallpaper.WallpaperPackage
+import com.gitwalls.wallpaper.WallpaperPackage
 
 class MainApplication : Application(), ReactApplication {
 

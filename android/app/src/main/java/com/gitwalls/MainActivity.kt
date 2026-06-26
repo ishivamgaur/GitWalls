@@ -1,4 +1,4 @@
-package com.gitwallmobile
+package com.gitwalls
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate

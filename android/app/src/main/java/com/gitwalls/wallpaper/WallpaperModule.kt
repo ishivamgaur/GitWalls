@@ -1,4 +1,4 @@
-package com.gitwallmobile.wallpaper
+package com.gitwalls.wallpaper
 
 import android.app.WallpaperManager
 import android.graphics.BitmapFactory

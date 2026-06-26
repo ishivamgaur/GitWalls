@@ -1,4 +1,4 @@
-package com.gitwallmobile.wallpaper
+package com.gitwalls.wallpaper
 
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.NativeModule

@@ -77,9 +77,9 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace "com.gitwallmobile"
+    namespace "com.gitwalls"
     defaultConfig {
-        applicationId "com.gitwallmobile"
+        applicationId "com.gitwalls"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
