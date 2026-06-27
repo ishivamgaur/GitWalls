@@ -1,9 +1,12 @@
 package com.gitwalls.wallpaper
 
 import android.content.Context
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
@@ -12,80 +15,122 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.bridge.ReadableMap
+import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-/**
- * Background worker that triggers wallpaper regeneration.
- *
- * The actual rendering happens on the JS side — this worker sends
- * a headless JS task event. For the MVP, this module simply
- * schedules / cancels periodic work via WorkManager.
- */
 class WallpaperUpdateWorker(
     context: Context,
     params: WorkerParameters,
 ) : Worker(context, params) {
 
     override fun doWork(): Result {
-        // In a full implementation this would invoke a HeadlessJS task
-        // to re-fetch GitHub data and re-render the wallpaper.
-        // For now, the scheduling infrastructure is in place.
-        return Result.success()
+        return try {
+            val config = AutoWallpaperStore.readConfig(applicationContext)
+                ?: return Result.failure()
+
+            AutoWallpaperUpdater(applicationContext).update(config)
+            Result.success()
+        } catch (_: Exception) {
+            Result.retry()
+        }
     }
 }
 
-/**
- * Native module that lets JS schedule or cancel periodic wallpaper updates.
- */
 class WallpaperSchedulerModule(reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
 
     override fun getName(): String = "WallpaperScheduler"
 
     companion object {
-        private const val WORK_NAME = "gitwall_auto_update"
+        private const val PERIODIC_WORK_NAME = "gitwall_auto_update"
+        private const val IMMEDIATE_WORK_NAME = "gitwall_auto_update_now"
+        private const val MINIMUM_INTERVAL_HOURS = 1L
     }
 
-    /**
-     * Schedule periodic wallpaper updates.
-     *
-     * @param intervalHours How often to refresh (minimum 1 hour, WorkManager enforces 15 min).
-     */
     @ReactMethod
-    fun scheduleAutoUpdate(intervalHours: Double, promise: Promise) {
+    fun saveAutoUpdateConfig(config: ReadableMap, promise: Promise) {
         try {
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .setRequiresBatteryNotLow(true)
-                .build()
+            AutoWallpaperStore.saveConfig(
+                reactApplicationContext,
+                JSONObject(config.toHashMap()).toString(),
+            )
+            promise.resolve(true)
+        } catch (exception: Exception) {
+            promise.reject("CONFIG_ERROR", exception.message, exception)
+        }
+    }
 
-            val request = PeriodicWorkRequestBuilder<WallpaperUpdateWorker>(
-                intervalHours.toLong(), TimeUnit.HOURS,
+    @ReactMethod
+    fun scheduleAutoUpdate(intervalHours: Double, config: ReadableMap, promise: Promise) {
+        try {
+            AutoWallpaperStore.saveConfig(
+                reactApplicationContext,
+                JSONObject(config.toHashMap()).toString(),
+            )
+
+            val constraints = updateConstraints()
+            val interval = intervalHours.toLong().coerceAtLeast(MINIMUM_INTERVAL_HOURS)
+            val periodicRequest = PeriodicWorkRequestBuilder<WallpaperUpdateWorker>(
+                interval,
+                TimeUnit.HOURS,
             )
                 .setConstraints(constraints)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
                 .build()
 
             WorkManager.getInstance(reactApplicationContext)
                 .enqueueUniquePeriodicWork(
-                    WORK_NAME,
+                    PERIODIC_WORK_NAME,
                     ExistingPeriodicWorkPolicy.UPDATE,
-                    request,
+                    periodicRequest,
                 )
 
+            enqueueImmediateUpdate(constraints)
             promise.resolve(true)
-        } catch (e: Exception) {
-            promise.reject("SCHEDULE_ERROR", e.message, e)
+        } catch (exception: Exception) {
+            promise.reject("SCHEDULE_ERROR", exception.message, exception)
+        }
+    }
+
+    @ReactMethod
+    fun runAutoUpdateNow(promise: Promise) {
+        try {
+            enqueueImmediateUpdate(updateConstraints())
+            promise.resolve(true)
+        } catch (exception: Exception) {
+            promise.reject("UPDATE_ERROR", exception.message, exception)
         }
     }
 
     @ReactMethod
     fun cancelAutoUpdate(promise: Promise) {
         try {
-            WorkManager.getInstance(reactApplicationContext)
-                .cancelUniqueWork(WORK_NAME)
+            val workManager = WorkManager.getInstance(reactApplicationContext)
+            workManager.cancelUniqueWork(PERIODIC_WORK_NAME)
+            workManager.cancelUniqueWork(IMMEDIATE_WORK_NAME)
             promise.resolve(true)
-        } catch (e: Exception) {
-            promise.reject("CANCEL_ERROR", e.message, e)
+        } catch (exception: Exception) {
+            promise.reject("CANCEL_ERROR", exception.message, exception)
         }
+    }
+
+    private fun updateConstraints(): Constraints = Constraints.Builder()
+        .setRequiredNetworkType(NetworkType.CONNECTED)
+        .setRequiresBatteryNotLow(true)
+        .build()
+
+    private fun enqueueImmediateUpdate(constraints: Constraints) {
+        val request = OneTimeWorkRequestBuilder<WallpaperUpdateWorker>()
+            .setConstraints(constraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
+            .build()
+
+        WorkManager.getInstance(reactApplicationContext)
+            .enqueueUniqueWork(
+                IMMEDIATE_WORK_NAME,
+                ExistingWorkPolicy.REPLACE,
+                request,
+            )
     }
 }

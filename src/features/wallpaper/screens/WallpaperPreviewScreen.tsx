@@ -1,8 +1,8 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Slider from '@react-native-community/slider';
 import { Check, Download, Smartphone } from 'lucide-react-native';
-import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View, Vibration } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Switch, Text, View, Vibration } from 'react-native';
 
 import { useAppDispatch, useAppSelector } from '../../../app/store';
 import { RootStackParamList } from '../../../navigation/types';
@@ -21,6 +21,8 @@ import {
 import { PhoneWallpaperPreview } from '../components/PhoneWallpaperPreview';
 import { wallpaperThemes } from '../data/themes';
 import { 
+  setAutoUpdateEnabled,
+  setAutoUpdateTarget,
   setSelectedTheme, 
   updateCustomization, 
   setGridColumns,
@@ -34,6 +36,13 @@ import {
   setWallpaper,
   saveWallpaperFile,
 } from '../../../services/wallpaper/nativeWallpaper';
+import {
+  AutoWallpaperConfig,
+  cancelAutoWallpaperUpdates,
+  saveAutoWallpaperConfig,
+  scheduleAutoWallpaperUpdates,
+} from '../../../services/wallpaper/autoWallpaper';
+import { getAccessToken } from '../../../services/persistence/authStorage';
 
 export type WallpaperCustomization = {
   showUsername: boolean;
@@ -53,6 +62,8 @@ export function WallpaperPreviewScreen({ route }: Props) {
   const dispatch = useAppDispatch();
   const { 
     selectedThemeId,
+    autoUpdateEnabled,
+    autoUpdateTarget = 'both',
     customization,
     gridColumns,
     customAccentColor,
@@ -90,6 +101,69 @@ export function WallpaperPreviewScreen({ route }: Props) {
 
   const activeAccentColor = customAccentColor ?? selectedTheme.accentColor;
   const activeBgColor = customBgColor ?? selectedTheme.backgroundColor;
+  const hasScheduledAutoUpdate = useRef(false);
+
+  const autoWallpaperConfig = useMemo<AutoWallpaperConfig | null>(() => {
+    if (!userQuery.data) {
+      return null;
+    }
+
+    return {
+      username: userQuery.data.login,
+      accessToken: getAccessToken(),
+      target: autoUpdateTarget,
+      accentColor: activeAccentColor,
+      backgroundColor: activeBgColor,
+      gridColumns,
+      customization,
+    };
+  }, [
+    activeAccentColor,
+    activeBgColor,
+    autoUpdateTarget,
+    customization,
+    gridColumns,
+    userQuery.data,
+  ]);
+
+  useEffect(() => {
+    if (!autoUpdateEnabled || !autoWallpaperConfig) {
+      return;
+    }
+
+    if (!hasScheduledAutoUpdate.current) {
+      hasScheduledAutoUpdate.current = true;
+      scheduleAutoWallpaperUpdates(autoWallpaperConfig, 6).catch(error => {
+        hasScheduledAutoUpdate.current = false;
+        console.error('Failed to schedule automatic wallpaper updates', error);
+      });
+      return;
+    }
+
+    saveAutoWallpaperConfig(autoWallpaperConfig).catch(error => {
+      console.error('Failed to save automatic wallpaper settings', error);
+    });
+  }, [autoUpdateEnabled, autoWallpaperConfig]);
+
+  async function handleAutoUpdateToggle(enabled: boolean) {
+    dispatch(setAutoUpdateEnabled(enabled));
+
+    try {
+      if (enabled) {
+        if (!autoWallpaperConfig) {
+          throw new Error('GitHub profile data is still loading.');
+        }
+        hasScheduledAutoUpdate.current = true;
+        await scheduleAutoWallpaperUpdates(autoWallpaperConfig, 6);
+      } else {
+        hasScheduledAutoUpdate.current = false;
+        await cancelAutoWallpaperUpdates();
+      }
+    } catch (error) {
+      dispatch(setAutoUpdateEnabled(!enabled));
+      Alert.alert('Automatic update error', String(error));
+    }
+  }
 
   // Color palette presets
   const accentPalette = [
@@ -472,6 +546,43 @@ export function WallpaperPreviewScreen({ route }: Props) {
       </View>
 
       {/* --- ACTIONS --- */}
+      <View style={styles.customSection}>
+        <Text style={styles.kicker}>Automatic Updates</Text>
+        <View style={styles.toggleRow}>
+          <View style={styles.autoUpdateCopy}>
+            <Text style={styles.toggleLabel}>Refresh every 6 hours</Text>
+            <Text style={styles.helperText}>
+              Checks GitHub and replaces the current wallpaper only when it changes.
+            </Text>
+          </View>
+          <Switch
+            value={autoUpdateEnabled}
+            onValueChange={handleAutoUpdateToggle}
+            trackColor={{ false: colors.border, true: activeAccentColor }}
+            thumbColor="#fff"
+          />
+        </View>
+
+        <View style={styles.targetRow}>
+          {(['home', 'lock', 'both'] as const).map(target => {
+            const isActive = autoUpdateTarget === target;
+            const label = target === 'home' ? 'Home' : target === 'lock' ? 'Lock' : 'Both';
+
+            return (
+              <Pressable
+                key={target}
+                onPress={() => dispatch(setAutoUpdateTarget(target))}
+                style={[styles.targetOption, isActive ? styles.targetOptionActive : null]}
+              >
+                <Text style={[styles.targetOptionText, isActive ? styles.targetOptionTextActive : null]}>
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
       <View style={styles.actions}>
         <AppButton
           icon={<Download color={colors.background} size={18} />}
@@ -494,6 +605,10 @@ export function WallpaperPreviewScreen({ route }: Props) {
 const styles = StyleSheet.create({
   actions: {
     gap: spacing.md,
+  },
+  autoUpdateCopy: {
+    flex: 1,
+    gap: 3,
   },
   customSection: {
     gap: spacing.sm,
@@ -529,6 +644,11 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.xl,
+  },
+  helperText: {
+    color: colors.textMuted,
+    fontSize: 11,
+    lineHeight: 16,
   },
   kicker: {
     color: colors.accent,
@@ -571,6 +691,30 @@ const styles = StyleSheet.create({
     height: 36,
     justifyContent: 'center',
     width: 36,
+  },
+  targetOption: {
+    alignItems: 'center',
+    borderColor: colors.border,
+    borderRadius: 8,
+    borderWidth: 1,
+    flex: 1,
+    paddingVertical: spacing.sm,
+  },
+  targetOptionActive: {
+    backgroundColor: colors.surfaceRaised,
+    borderColor: colors.accent,
+  },
+  targetOptionText: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  targetOptionTextActive: {
+    color: colors.accent,
+  },
+  targetRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
   },
   themeRow: {
     flexDirection: 'row',

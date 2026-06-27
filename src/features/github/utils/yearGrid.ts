@@ -1,4 +1,4 @@
-import { ContributionDay } from '../types';
+import { ContributionData, ContributionDay } from '../types';
 
 export type YearGridDay = {
   contribution: ContributionDay | null;
@@ -60,6 +60,25 @@ export function getYearProgress(year: number): YearProgress {
     daysLeft: totalDays - currentDay,
     totalDays,
   };
+}
+
+/**
+ * Keeps the current-year wallpaper total aligned with GitHub's authenticated
+ * contribution total. Historical years still use the days available for that
+ * specific calendar year.
+ */
+export function getContributionTotalForYear(
+  contributions: ContributionData,
+  year: number,
+  currentYear: number = new Date().getFullYear(),
+): number {
+  if (year === currentYear) {
+    return contributions.totalContributions;
+  }
+
+  return contributions.days
+    .filter(day => day.date.startsWith(`${year}-`))
+    .reduce((total, day) => total + day.count, 0);
 }
 
 function getDaysInYear(year: number): number {

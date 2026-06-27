@@ -13,9 +13,12 @@ export type WallpaperCustomization = {
   paddingX: number;
 };
 
+export type WallpaperTarget = 'home' | 'lock' | 'both';
+
 type WallpaperState = {
   selectedThemeId: WallpaperThemeId;
   autoUpdateEnabled: boolean;
+  autoUpdateTarget: WallpaperTarget;
   customization: WallpaperCustomization;
   gridColumns: number;
   customAccentColor: string | null;
@@ -25,6 +28,7 @@ type WallpaperState = {
 const initialState: WallpaperState = {
   selectedThemeId: 'amoled',
   autoUpdateEnabled: true,
+  autoUpdateTarget: 'both',
   customization: {
     showUsername: true,
     showStats: true,
@@ -50,6 +54,9 @@ const wallpaperSlice = createSlice({
     setAutoUpdateEnabled(state, action: PayloadAction<boolean>) {
       state.autoUpdateEnabled = action.payload;
     },
+    setAutoUpdateTarget(state, action: PayloadAction<WallpaperTarget>) {
+      state.autoUpdateTarget = action.payload;
+    },
     updateCustomization(state, action: PayloadAction<Partial<WallpaperCustomization>>) {
       state.customization = { ...state.customization, ...action.payload };
     },
@@ -67,6 +74,7 @@ const wallpaperSlice = createSlice({
 
 export const { 
   setAutoUpdateEnabled, 
+  setAutoUpdateTarget,
   setSelectedTheme,
   updateCustomization,
   setGridColumns,

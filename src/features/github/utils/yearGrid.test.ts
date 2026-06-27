@@ -1,4 +1,8 @@
-import { buildYearGrid, getYearProgress } from './yearGrid';
+import {
+  buildYearGrid,
+  getContributionTotalForYear,
+  getYearProgress,
+} from './yearGrid';
 
 describe('yearGrid', () => {
   it('renders every day in regular and leap years', () => {
@@ -24,5 +28,21 @@ describe('yearGrid', () => {
       daysLeft: 0,
       totalDays: 366,
     });
+  });
+
+  it('uses the authenticated GitHub total for the current year', () => {
+    const contributions = {
+      days: [
+        { date: '2025-12-31', count: 4, level: 2 as const },
+        { date: '2026-01-01', count: 3, level: 2 as const },
+      ],
+      totalContributions: 7,
+      currentStreak: 1,
+      longestStreak: 1,
+      todayCount: 0,
+    };
+
+    expect(getContributionTotalForYear(contributions, 2026, 2026)).toBe(7);
+    expect(getContributionTotalForYear(contributions, 2025, 2026)).toBe(4);
   });
 });

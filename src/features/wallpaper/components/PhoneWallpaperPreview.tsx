@@ -7,7 +7,10 @@ import {
   GithubProfileSnapshot,
   GithubUser,
 } from '../../github/types';
-import { getYearProgress } from '../../github/utils/yearGrid';
+import {
+  getContributionTotalForYear,
+  getYearProgress,
+} from '../../github/utils/yearGrid';
 import { HeatmapPreview } from './HeatmapPreview';
 import { WallpaperCustomization } from '../screens/WallpaperPreviewScreen';
 
@@ -34,10 +37,9 @@ export function PhoneWallpaperPreview({
   customization,
 }: PhoneWallpaperPreviewProps) {
   const progress = getYearProgress(selectedYear);
-  const selectedYearContributions = heatmapDays.reduce(
-    (total, day) => total + day.count,
-    0,
-  );
+  const selectedYearContributions = contributions
+    ? getContributionTotalForYear(contributions, selectedYear)
+    : 0;
 
   const phonePaddingX = customization.paddingX * (250 / 1080);
 

@@ -8,6 +8,7 @@ import {
 } from '../../features/github/types';
 import {
   buildYearGrid,
+  getContributionTotalForYear,
   getYearProgress,
 } from '../../features/github/utils/yearGrid';
 import { WallpaperTheme } from '../../features/wallpaper/data/themes';
@@ -262,9 +263,9 @@ export function renderWallpaperToBase64(
     currentY += 60; // move down by font size to draw baseline
     const statsY = currentY;
     
-    const selectedYearContributions = yearDays.reduce(
-      (total, day) => total + (day.contribution?.count ?? 0),
-      0,
+    const selectedYearContributions = getContributionTotalForYear(
+      payload.contributions,
+      year,
     );
     const stats = [
       {
